@@ -6,6 +6,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.example.docker_compose_rest_spring_boot.exception.InvalidTransactionException;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -25,6 +27,19 @@ public class GlobalExceptionHandler {
 
         return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
+    @ExceptionHandler(DuplicateTransactionException.class)
+public ResponseEntity<Map<String, String>> handleDuplicateTransaction(
+        DuplicateTransactionException exception) {
+
+    return buildResponse(HttpStatus.CONFLICT, exception.getMessage());
+}
+
+@ExceptionHandler(InvalidTransactionException.class)
+public ResponseEntity<Map<String, String>> handleInvalidTransaction(
+        InvalidTransactionException exception) {
+
+    return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage());
+}
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidation(
@@ -66,4 +81,5 @@ public class GlobalExceptionHandler {
                 "Something went wrong"
         );
     }
+    
 }

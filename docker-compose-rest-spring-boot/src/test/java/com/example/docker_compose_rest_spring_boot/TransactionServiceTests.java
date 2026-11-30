@@ -8,6 +8,8 @@ import com.example.docker_compose_rest_spring_boot.service.*;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.example.docker_compose_rest_spring_boot.exception.DuplicateTransactionException;
+import com.example.docker_compose_rest_spring_boot.exception.InvalidTransactionException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -125,6 +127,8 @@ class TransactionServiceTests {
     void duplicateIdempotencyKeyShouldBeRejected() {
         when(transactionRepository.findByIdempotencyKey("duplicate-001"))
                 .thenReturn(Optional.of(new BankTransaction()));
+        when(accountRepository.findByAccountNumberWithLock("TEST1001"))
+                .thenReturn(Optional.of(account));
 
         DepositRequest request = new DepositRequest();
         request.setAccountNumber("TEST1001");
@@ -132,7 +136,7 @@ class TransactionServiceTests {
         request.setIdempotencyKey("duplicate-001");
 
         assertThrows(
-                IllegalArgumentException.class,
+                DuplicateTransactionException.class,
                 () -> transactionService.deposit(request)
         );
 
@@ -150,7 +154,7 @@ class TransactionServiceTests {
         request.setIdempotencyKey("transfer-001");
 
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidTransactionException.class,
                 () -> transactionService.transfer(request)
         );
 
@@ -170,11 +174,52 @@ class TransactionServiceTests {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidTransactionException.class,
                 () -> transactionService.transfer(request)
         );
 
         verify(accountRepository, never())
                 .findByAccountNumberWithLock(any());
     }
+
+    @Test
+    void transferShouldMoveMoneyBetweenAccountsSuccessfully() {
+        Account destination = new Account();
+        destination.setAccountId(2L);
+        destination.setAccountNumber("TEST2002");
+        destination.setBalance(new BigDecimal("500.00"));
+        destination.setStatus("ACTIVE");
+
+        when(transactionRepository.findByIdempotencyKey("transfer-003"))
+                .thenReturn(Optional.empty());
+
+        when(accountRepository.findByAccountNumberWithLock("TEST1001"))
+                .thenReturn(Optional.of(account));
+
+        when(accountRepository.findByAccountNumberWithLock("TEST2002"))
+                .thenReturn(Optional.of(destination));
+
+        TransferRequest request = new TransferRequest();
+        request.setSourceAccountNumber("TEST1001");
+        request.setDestinationAccountNumber("TEST2002");
+        request.setAmount(new BigDecimal("250.00"));
+        request.setIdempotencyKey("transfer-003");
+
+        BankTransaction result = transactionService.transfer(request);
+
+        assertEquals(new BigDecimal("750.00"), account.getBalance());
+        assertEquals(new BigDecimal("750.00"), destination.getBalance());
+
+        assertEquals("TRANSFER", result.getTransactionType());
+        assertEquals("SUCCESS", result.getStatus());
+        assertEquals(new BigDecimal("250.00"), result.getAmount());
+        assertEquals(account, result.getSourceAccount());
+        assertEquals(destination, result.getDestinationAccount());
+
+        verify(accountRepository).save(account);
+        verify(accountRepository).save(destination);
+        verify(loggingService).logSuccess(
+                any(), eq("TRANSFER"), anyLong());
+    }
+
 }

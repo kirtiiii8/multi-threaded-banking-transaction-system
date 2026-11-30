@@ -1,0 +1,14 @@
+﻿<configuration>
+    <property name="LOG_PATTERN"
+        value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} level=%-5level thread=%thread logger=%logger{36} transactionId=%X{transactionId:-N/A} accountId=%X{accountId:-N/A} operation=%X{operation:-N/A} result=%X{result:-N/A} durationMs=%X{durationMs:-N/A} errorCategory=%X{errorCategory:-N/A} message=%msg%n"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

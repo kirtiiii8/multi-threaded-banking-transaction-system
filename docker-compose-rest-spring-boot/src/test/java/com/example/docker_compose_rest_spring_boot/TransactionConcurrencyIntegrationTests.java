@@ -14,6 +14,7 @@ import com.example.docker_compose_rest_spring_boot.repository.CustomerRepository
 import com.example.docker_compose_rest_spring_boot.service.TransactionService;
 
 import org.junit.jupiter.api.Test;
+import com.example.docker_compose_rest_spring_boot.exception.DuplicateTransactionException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -263,4 +264,87 @@ void shouldPreventNegativeBalanceDuringConcurrentWithdrawals() throws Exception 
         }
     }
 }
+
+    @Test
+    void shouldPreventDuplicateDepositUsingSameIdempotencyKey() {
+
+        Customer customer = null;
+        Account account = null;
+
+        long failedBefore = failedTransactionRepository.count();
+
+        String key = "IDEMPOTENCY-" + System.nanoTime();
+
+        try {
+            customer = new Customer();
+            customer.setName("Idempotency Test");
+            customer.setEmail("idem_" + System.nanoTime() + "@test.com");
+            customer.setPhone(String.valueOf(System.nanoTime()).substring(0, 10));
+            customer = customerRepository.saveAndFlush(customer);
+
+            account = new Account();
+            account.setAccountNumber("IDEM" + System.nanoTime());
+            account.setBalance(new BigDecimal("100.00"));
+            account.setStatus("ACTIVE");
+            account.setCustomer(customer);
+            account = accountRepository.saveAndFlush(account);
+
+            DepositRequest request = new DepositRequest();
+            request.setAccountNumber(account.getAccountNumber());
+            request.setAmount(new BigDecimal("100.00"));
+            request.setIdempotencyKey(key);
+
+            BankTransaction first = transactionService.deposit(request);
+
+            org.junit.jupiter.api.Assertions.assertThrows(
+                DuplicateTransactionException.class,
+                () -> transactionService.deposit(request)
+            );
+
+            Account updated = accountRepository.findById(account.getAccountId())
+                .orElseThrow();
+
+            assertEquals(
+                0,
+                new BigDecimal("200.00").compareTo(updated.getBalance()),
+                "Duplicate request must not deposit money twice"
+            );
+
+            assertEquals(
+                first.getTransactionId(),
+                transactionRepository.findByIdempotencyKey(key)
+                    .orElseThrow()
+                    .getTransactionId()
+            );
+
+            assertEquals(
+                failedBefore + 1,
+                failedTransactionRepository.count(),
+                "Duplicate attempt should be recorded as a failure"
+            );
+
+            System.out.println("IDEMPOTENCY TEST PASSED");
+            System.out.println("Initial balance: 100.00");
+            System.out.println("Final balance: " + updated.getBalance());
+            System.out.println("Duplicate request rejected successfully");
+
+        } finally {
+            if (account != null) {
+                List<BankTransaction> transactions =
+                    transactionRepository
+                        .findBySourceAccountAccountIdOrDestinationAccountAccountId(
+                            account.getAccountId(),
+                            account.getAccountId()
+                        );
+
+                transactionRepository.deleteAll(transactions);
+                accountRepository.delete(account);
+            }
+
+            if (customer != null) {
+                customerRepository.delete(customer);
+            }
+        }
+    }
+
 }

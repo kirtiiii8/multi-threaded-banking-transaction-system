@@ -5,7 +5,9 @@ import com.example.docker_compose_rest_spring_boot.dto.*;
 import com.example.docker_compose_rest_spring_boot.entity.Account;
 import com.example.docker_compose_rest_spring_boot.entity.BankTransaction;
 import com.example.docker_compose_rest_spring_boot.exception.InsufficientBalanceException;
-import com.example.docker_compose_rest_spring_boot.exception.ResourceNotFoundException;
+import com.example.docker_compose_rest_spring_boot.exception.AccountNotFoundException;
+import com.example.docker_compose_rest_spring_boot.exception.DuplicateTransactionException;
+import com.example.docker_compose_rest_spring_boot.exception.InvalidTransactionException;
 import com.example.docker_compose_rest_spring_boot.repository.AccountRepository;
 import com.example.docker_compose_rest_spring_boot.repository.BankTransactionRepository;
 
@@ -36,12 +38,12 @@ public class TransactionService {
     private void validateIdempotencyKey(String key) {
 
         if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new InvalidTransactionException(
                     "Idempotency key is required");
         }
 
         if (transactionRepository.findByIdempotencyKey(key).isPresent()) {
-            throw new IllegalArgumentException(
+            throw new DuplicateTransactionException(
                     "Duplicate transaction request");
         }
     }
@@ -52,7 +54,7 @@ public class TransactionService {
         if (amount == null ||
                 amount.compareTo(BigDecimal.ZERO) <= 0) {
 
-            throw new IllegalArgumentException(
+            throw new InvalidTransactionException(
                     "Amount must be greater than zero");
         }
     }
@@ -61,7 +63,7 @@ public class TransactionService {
     private void validateAccountNumber(String accountNumber) {
 
         if (accountNumber == null || accountNumber.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new InvalidTransactionException(
                     "Account number is required");
         }
     }
@@ -72,11 +74,11 @@ public class TransactionService {
         Account account = accountRepository
                 .findByAccountNumberWithLock(accountNumber)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException(
+                        new AccountNotFoundException(
                                 "Account not found: " + accountNumber));
 
         if (!"ACTIVE".equalsIgnoreCase(account.getStatus())) {
-            throw new IllegalArgumentException(
+            throw new InvalidTransactionException(
                     "Account is not active: " + accountNumber);
         }
 
@@ -119,7 +121,7 @@ public class TransactionService {
         try {
 
             if (request == null) {
-                throw new IllegalArgumentException(
+                throw new InvalidTransactionException(
                         "Request body is required");
             }
 
@@ -128,6 +130,9 @@ public class TransactionService {
 
             Account account = getLockedActiveAccount(
                     request.getAccountNumber());
+
+            // Recheck after acquiring the account lock.
+            validateIdempotencyKey(request.getIdempotencyKey());
 
             account.setBalance(
                     account.getBalance().add(request.getAmount()));
@@ -177,7 +182,7 @@ public class TransactionService {
         try {
 
             if (request == null) {
-                throw new IllegalArgumentException(
+                throw new InvalidTransactionException(
                         "Request body is required");
             }
 
@@ -186,6 +191,9 @@ public class TransactionService {
 
             Account account = getLockedActiveAccount(
                     request.getAccountNumber());
+
+            // Recheck after acquiring the account lock.
+            validateIdempotencyKey(request.getIdempotencyKey());
 
             if (account.getBalance().compareTo(
                     request.getAmount()) < 0) {
@@ -242,11 +250,12 @@ public class TransactionService {
         try {
 
             if (request == null) {
-                throw new IllegalArgumentException(
+                throw new InvalidTransactionException(
                         "Request body is required");
             }
 
             validateAmount(request.getAmount());
+            validateIdempotencyKey(request.getIdempotencyKey());
 
             validateAccountNumber(
                     request.getSourceAccountNumber());
@@ -254,12 +263,10 @@ public class TransactionService {
             validateAccountNumber(
                     request.getDestinationAccountNumber());
 
-            validateIdempotencyKey(request.getIdempotencyKey());
-
             if (request.getSourceAccountNumber().equals(
                     request.getDestinationAccountNumber())) {
 
-                throw new IllegalArgumentException(
+                throw new InvalidTransactionException(
                         "Source and destination must be different");
             }
 
@@ -279,6 +286,9 @@ public class TransactionService {
             Account first = getLockedActiveAccount(firstNumber);
 
             Account second = getLockedActiveAccount(secondNumber);
+
+            // Recheck after acquiring both account locks.
+            validateIdempotencyKey(request.getIdempotencyKey());
 
             Account source = first.getAccountNumber().equals(
                     request.getSourceAccountNumber())
@@ -345,7 +355,7 @@ public class TransactionService {
 
         if (!accountRepository.existsById(accountId)) {
 
-            throw new ResourceNotFoundException(
+            throw new AccountNotFoundException(
                     "Account not found: " + accountId);
         }
 

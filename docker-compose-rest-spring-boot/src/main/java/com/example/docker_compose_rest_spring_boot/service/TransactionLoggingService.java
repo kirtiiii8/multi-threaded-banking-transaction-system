@@ -4,11 +4,13 @@ package com.example.docker_compose_rest_spring_boot.service;
 import com.example.docker_compose_rest_spring_boot.entity.BankTransaction;
 import com.example.docker_compose_rest_spring_boot.entity.TransactionAudit;
 import com.example.docker_compose_rest_spring_boot.entity.FailedTransaction;
-
 import com.example.docker_compose_rest_spring_boot.repository.BankTransactionRepository;
 import com.example.docker_compose_rest_spring_boot.repository.TransactionAuditRepository;
 import com.example.docker_compose_rest_spring_boot.repository.FailedTransactionRepository;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,9 @@ import java.util.UUID;
 
 @Service
 public class TransactionLoggingService {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(TransactionLoggingService.class);
 
     private final BankTransactionRepository bankTransactionRepository;
     private final TransactionAuditRepository auditRepository;
@@ -34,20 +39,29 @@ public class TransactionLoggingService {
     }
 
     @Transactional
-    public void logSuccess(
-            String transactionId,
-            String operation,
-            long duration) {
+    public void logSuccess(String transactionId, String operation, long duration) {
+
+        String threadName = Thread.currentThread().getName();
 
         TransactionAudit audit = new TransactionAudit();
-
         audit.setTransactionId(transactionId);
-        audit.setThreadName(Thread.currentThread().getName());
+        audit.setThreadName(threadName);
         audit.setOperation(operation);
         audit.setResult("SUCCESS");
         audit.setDurationMs(duration);
 
         auditRepository.save(audit);
+
+        try {
+            MDC.put("transactionId", transactionId);
+            MDC.put("operation", operation);
+            MDC.put("result", "SUCCESS");
+            MDC.put("durationMs", String.valueOf(duration));
+
+            log.info("Bank transaction completed successfully");
+        } finally {
+            MDC.clear();
+        }
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -58,28 +72,7 @@ public class TransactionLoggingService {
             long duration,
             RuntimeException exception) {
 
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException(
-                    "A valid attempted amount is required for failure logging"
-            );
-        }
-
-        // Generate a unique internal idempotency key for the failed attempt.
-        String failureKey = "FAILURE-" + UUID.randomUUID();
-
-        // Create parent transaction first to satisfy the foreign key.
-        BankTransaction failedTransaction = new BankTransaction();
-
-        failedTransaction.setTransactionType(operation);
-        failedTransaction.setAmount(amount);
-        failedTransaction.setStatus("FAILED");
-        failedTransaction.setIdempotencyKey(failureKey);
-
-        BankTransaction savedTransaction =
-                bankTransactionRepository.saveAndFlush(failedTransaction);
-
-        String failureTransactionId = savedTransaction.getTransactionId();
-
+        String threadName = Thread.currentThread().getName();
         String errorCategory = exception.getClass().getSimpleName();
 
         String reason = exception.getMessage();
@@ -92,11 +85,37 @@ public class TransactionLoggingService {
             reason = reason.substring(0, 500);
         }
 
-        // Save failure audit.
-        TransactionAudit audit = new TransactionAudit();
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            try {
+                MDC.put("transactionId", requestKey);
+                MDC.put("operation", operation);
+                MDC.put("result", "REJECTED");
+                MDC.put("durationMs", String.valueOf(duration));
+                MDC.put("errorCategory", errorCategory);
 
+                log.warn("Bank transaction rejected: {}", reason);
+            } finally {
+                MDC.clear();
+            }
+            return;
+        }
+
+        String failureKey = "FAILURE-" + UUID.randomUUID();
+
+        BankTransaction failedTransaction = new BankTransaction();
+        failedTransaction.setTransactionType(operation);
+        failedTransaction.setAmount(amount);
+        failedTransaction.setStatus("FAILED");
+        failedTransaction.setIdempotencyKey(failureKey);
+
+        BankTransaction savedTransaction =
+                bankTransactionRepository.saveAndFlush(failedTransaction);
+
+        String failureTransactionId = savedTransaction.getTransactionId();
+
+        TransactionAudit audit = new TransactionAudit();
         audit.setTransactionId(failureTransactionId);
-        audit.setThreadName(Thread.currentThread().getName());
+        audit.setThreadName(threadName);
         audit.setOperation(operation);
         audit.setResult("FAILED");
         audit.setDurationMs(duration);
@@ -104,13 +123,23 @@ public class TransactionLoggingService {
 
         auditRepository.save(audit);
 
-        // Save failed transaction details.
         FailedTransaction failed = new FailedTransaction();
-
         failed.setTransactionId(failureTransactionId);
         failed.setErrorCategory(errorCategory);
         failed.setReason(reason);
 
         failedRepository.save(failed);
+
+        try {
+            MDC.put("transactionId", failureTransactionId);
+            MDC.put("operation", operation);
+            MDC.put("result", "FAILED");
+            MDC.put("durationMs", String.valueOf(duration));
+            MDC.put("errorCategory", errorCategory);
+
+            log.warn("Bank transaction failed: {}", reason);
+        } finally {
+            MDC.clear();
+        }
     }
 }
