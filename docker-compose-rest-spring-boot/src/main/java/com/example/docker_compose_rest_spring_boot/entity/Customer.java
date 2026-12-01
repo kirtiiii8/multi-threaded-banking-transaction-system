@@ -1,6 +1,7 @@
 
 package com.example.docker_compose_rest_spring_boot.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 @Entity
@@ -20,6 +21,11 @@ public class Customer {
 
     @Column(unique = true, length = 15)
     private String phone;
+
+    // Null means customer has not activated their login yet.
+    @JsonIgnore
+    @Column(name = "password_hash", length = 255)
+    private String passwordHash;
 
     public Customer() {
     }
@@ -54,5 +60,19 @@ public class Customer {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    @JsonIgnore
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    @JsonIgnore
+    public boolean isActivated() {
+        return passwordHash != null && !passwordHash.isBlank();
     }
 }

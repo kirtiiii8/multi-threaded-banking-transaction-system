@@ -15,6 +15,9 @@ public class FailedTransaction {
     @Column(name = "transaction_id", nullable = false, unique = true, length = 50)
     private String transactionId;
 
+    @Column(name = "request_key", length = 100)
+    private String requestKey;
+
     @Column(name = "error_category", nullable = false, length = 100)
     private String errorCategory;
 
@@ -41,6 +44,14 @@ public class FailedTransaction {
 
     public void setTransactionId(String transactionId) {
         this.transactionId = transactionId;
+    }
+
+    public String getRequestKey() {
+        return requestKey;
+    }
+
+    public void setRequestKey(String requestKey) {
+        this.requestKey = requestKey;
     }
 
     public String getErrorCategory() {

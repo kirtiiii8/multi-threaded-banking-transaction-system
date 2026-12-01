@@ -1,6 +1,7 @@
 
 package com.example.docker_compose_rest_spring_boot.service;
 
+import com.example.docker_compose_rest_spring_boot.exception.FailureDetails;
 import com.example.docker_compose_rest_spring_boot.entity.BankTransaction;
 import com.example.docker_compose_rest_spring_boot.entity.TransactionAudit;
 import com.example.docker_compose_rest_spring_boot.entity.FailedTransaction;
@@ -73,17 +74,11 @@ public class TransactionLoggingService {
             RuntimeException exception) {
 
         String threadName = Thread.currentThread().getName();
-        String errorCategory = exception.getClass().getSimpleName();
+        String errorCategory = FailureDetails.category(exception);
+        String customerReason = FailureDetails.customerMessage(errorCategory);
 
-        String reason = exception.getMessage();
-
-        if (reason == null || reason.isBlank()) {
-            reason = "Transaction failed";
-        }
-
-        if (reason.length() > 500) {
-            reason = reason.substring(0, 500);
-        }
+        log.warn("Transaction failure. Operation: {}, Category: {}, Details: {}",
+                operation, errorCategory, exception.getMessage(), exception);
 
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             try {
@@ -93,7 +88,7 @@ public class TransactionLoggingService {
                 MDC.put("durationMs", String.valueOf(duration));
                 MDC.put("errorCategory", errorCategory);
 
-                log.warn("Bank transaction rejected: {}", reason);
+                log.warn("Bank transaction rejected: {}", customerReason);
             } finally {
                 MDC.clear();
             }
@@ -125,8 +120,9 @@ public class TransactionLoggingService {
 
         FailedTransaction failed = new FailedTransaction();
         failed.setTransactionId(failureTransactionId);
+        failed.setRequestKey(requestKey);
         failed.setErrorCategory(errorCategory);
-        failed.setReason(reason);
+        failed.setReason(customerReason);
 
         failedRepository.save(failed);
 
@@ -137,7 +133,7 @@ public class TransactionLoggingService {
             MDC.put("durationMs", String.valueOf(duration));
             MDC.put("errorCategory", errorCategory);
 
-            log.warn("Bank transaction failed: {}", reason);
+            log.warn("Bank transaction failed: {}", customerReason);
         } finally {
             MDC.clear();
         }

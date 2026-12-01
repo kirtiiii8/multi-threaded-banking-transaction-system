@@ -6,80 +6,81 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.example.docker_compose_rest_spring_boot.exception.InvalidTransactionException;
-
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<Map<String, String>> handleNotFound(
-            ResourceNotFoundException exception) {
-
-        return buildResponse(HttpStatus.NOT_FOUND, exception.getMessage());
-    }
-
     @ExceptionHandler(InsufficientBalanceException.class)
     public ResponseEntity<Map<String, String>> handleInsufficientBalance(
             InsufficientBalanceException exception) {
-
-        return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage());
+        return buildResponse(HttpStatus.BAD_REQUEST, exception);
     }
+
+    @ExceptionHandler(AccountNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleAccountNotFound(
+            AccountNotFoundException exception) {
+        return buildResponse(HttpStatus.NOT_FOUND, exception);
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleNotFound(
+            ResourceNotFoundException exception) {
+        return buildResponse(HttpStatus.NOT_FOUND, exception);
+    }
+
     @ExceptionHandler(DuplicateTransactionException.class)
-public ResponseEntity<Map<String, String>> handleDuplicateTransaction(
-        DuplicateTransactionException exception) {
+    public ResponseEntity<Map<String, String>> handleDuplicateTransaction(
+            DuplicateTransactionException exception) {
+        return buildResponse(HttpStatus.CONFLICT, exception);
+    }
 
-    return buildResponse(HttpStatus.CONFLICT, exception.getMessage());
-}
-
-@ExceptionHandler(InvalidTransactionException.class)
-public ResponseEntity<Map<String, String>> handleInvalidTransaction(
-        InvalidTransactionException exception) {
-
-    return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage());
-}
+    @ExceptionHandler(InvalidTransactionException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidTransaction(
+            InvalidTransactionException exception) {
+        return buildResponse(HttpStatus.BAD_REQUEST, exception);
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidation(
             MethodArgumentNotValidException exception) {
-
-        String message = exception.getBindingResult()
-                .getFieldErrors()
-                .stream()
-                .findFirst()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .orElse("Invalid request");
-
-        return buildResponse(HttpStatus.BAD_REQUEST, message);
+        Map<String, String> response = new LinkedHashMap<>();
+        response.put("status", "Bad Request");
+        response.put("category", "INVALID_AMOUNT_OR_REQUEST");
+        response.put("message",
+                "Please check your transaction details and try again.");
+        return ResponseEntity.badRequest().body(response);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(
             IllegalArgumentException exception) {
-
-        return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage());
-    }
-
-    private ResponseEntity<Map<String, String>> buildResponse(
-            HttpStatus status, String message) {
-
-        Map<String, String> response = new HashMap<>();
-        response.put("status", status.getReasonPhrase());
-        response.put("message", message);
-
-        return ResponseEntity.status(status).body(response);
+        return buildResponse(HttpStatus.BAD_REQUEST, exception);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleGeneral(
             Exception exception) {
-
-        return buildResponse(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "Something went wrong"
-        );
+        Map<String, String> response = new LinkedHashMap<>();
+        response.put("status", "Internal Server Error");
+        response.put("category", "SYSTEM_ERROR");
+        response.put("message",
+                "We are unable to process your request right now. Please try again later.");
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(response);
     }
-    
+
+    private ResponseEntity<Map<String, String>> buildResponse(
+            HttpStatus status, RuntimeException exception) {
+
+        String category = FailureDetails.category(exception);
+
+        Map<String, String> response = new LinkedHashMap<>();
+        response.put("status", status.getReasonPhrase());
+        response.put("category", category);
+        response.put("message", FailureDetails.customerMessage(category));
+
+        return ResponseEntity.status(status).body(response);
+    }
 }
