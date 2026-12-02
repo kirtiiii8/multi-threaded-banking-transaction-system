@@ -55,4 +55,23 @@ public class AccountService {
     public List<Account> getAllAccounts() {
         return accountRepository.findAll();
     }
+    @Transactional
+public Account updateAccountStatus(Long accountId, String status) {
+    if (status == null ||
+            (!status.equalsIgnoreCase("ACTIVE")
+            && !status.equalsIgnoreCase("INACTIVE"))) {
+        throw new IllegalArgumentException(
+                "Status must be ACTIVE or INACTIVE"
+        );
+    }
+
+    Account account = accountRepository.findByIdWithLock(accountId)
+            .orElseThrow(() ->
+                    new ResourceNotFoundException(
+                            "Account not found: " + accountId
+                    ));
+
+    account.setStatus(status.toUpperCase());
+    return accountRepository.save(account);
+}
 }

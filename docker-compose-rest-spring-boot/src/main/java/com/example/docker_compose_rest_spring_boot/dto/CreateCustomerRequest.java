@@ -15,10 +15,6 @@ public record CreateCustomerRequest(
 
         @NotBlank(message = "Mobile number is required")
         @Size(max = 15)
-        String phone,
-
-        @NotBlank(message = "Temporary password is required")
-        @Size(min = 8, max = 72, message = "Password must contain at least 8 characters")
-        String temporaryPassword
+        String phone
 ) {
 }

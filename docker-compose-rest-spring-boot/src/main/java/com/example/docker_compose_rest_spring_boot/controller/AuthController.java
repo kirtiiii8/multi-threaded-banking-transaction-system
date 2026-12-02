@@ -1,5 +1,6 @@
 package com.example.docker_compose_rest_spring_boot.controller;
 
+import com.example.docker_compose_rest_spring_boot.dto.CustomerLoginRequest;
 import com.example.docker_compose_rest_spring_boot.dto.LoginRequest;
 import com.example.docker_compose_rest_spring_boot.dto.LoginResponse;
 import com.example.docker_compose_rest_spring_boot.service.AuthService;
@@ -22,7 +23,9 @@ public class AuthController {
     }
 
     @PostMapping("/customer")
-    public LoginResponse customerLogin(@Valid @RequestBody LoginRequest request) {
+    public LoginResponse customerLogin(
+            @Valid @RequestBody CustomerLoginRequest request
+    ) {
         return authService.customerLogin(request);
     }
 }

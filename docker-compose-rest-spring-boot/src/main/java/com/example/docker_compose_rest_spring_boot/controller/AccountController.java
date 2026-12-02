@@ -6,6 +6,9 @@ import com.example.docker_compose_rest_spring_boot.security.AuthenticatedUser;
 import com.example.docker_compose_rest_spring_boot.service.AccountService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.Map;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -49,4 +52,29 @@ public class AccountController {
     public List<Account> getAllAccounts() {
         return accountService.getAllAccounts();
     }
+    @PatchMapping("/{accountId}/status")
+public Map<String, Object> updateAccountStatus(
+        @PathVariable Long accountId,
+        @RequestBody Map<String, String> request,
+        @AuthenticationPrincipal AuthenticatedUser user) {
+
+    if (user == null || !"ADMIN".equalsIgnoreCase(user.role())) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Only admin can update account status"
+        );
+    }
+
+    Account updated = accountService.updateAccountStatus(
+            accountId,
+            request.get("status")
+    );
+
+    return Map.of(
+            "message", "Account status updated successfully",
+            "accountId", updated.getAccountId(),
+            "accountNumber", updated.getAccountNumber(),
+            "status", updated.getStatus()
+    );
+}
 }

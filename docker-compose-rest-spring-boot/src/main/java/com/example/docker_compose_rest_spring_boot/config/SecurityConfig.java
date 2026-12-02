@@ -1,4 +1,4 @@
-package com.example.docker_compose_rest_spring_boot.config;
+﻿package com.example.docker_compose_rest_spring_boot.config;
 
 import com.example.docker_compose_rest_spring_boot.security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
@@ -47,7 +47,14 @@ public class SecurityConfig {
                 .requestMatchers("/api/transactions/successful").hasRole("ADMIN")
                 .requestMatchers("/api/reports/**").hasRole("ADMIN")
 
-                // Other transaction operations require a valid login.
+                // Only customers can perform money transactions.
+                .requestMatchers(HttpMethod.POST,
+                    "/api/transactions/deposit",
+                    "/api/transactions/withdraw",
+                    "/api/transactions/transfer"
+                ).hasRole("CUSTOMER")
+
+                // Other authenticated operations.
                 .anyRequest().authenticated()
             )
             .addFilterBefore(
@@ -63,4 +70,5 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 }
+
 

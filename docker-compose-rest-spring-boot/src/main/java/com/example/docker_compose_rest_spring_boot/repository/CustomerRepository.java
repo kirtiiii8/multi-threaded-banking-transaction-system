@@ -1,4 +1,4 @@
-﻿package com.example.docker_compose_rest_spring_boot.repository;
+package com.example.docker_compose_rest_spring_boot.repository;
 
 import com.example.docker_compose_rest_spring_boot.entity.Customer;
 import org.springframework.data.jpa.repository.JpaRepository;

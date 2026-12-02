@@ -1,5 +1,6 @@
 package com.example.docker_compose_rest_spring_boot.service;
 
+import com.example.docker_compose_rest_spring_boot.dto.CustomerLoginRequest;
 import com.example.docker_compose_rest_spring_boot.dto.LoginRequest;
 import com.example.docker_compose_rest_spring_boot.dto.LoginResponse;
 import com.example.docker_compose_rest_spring_boot.entity.Customer;
@@ -7,7 +8,6 @@ import com.example.docker_compose_rest_spring_boot.repository.CustomerRepository
 import com.example.docker_compose_rest_spring_boot.security.JwtService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -15,7 +15,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthService {
 
     private final CustomerRepository customerRepository;
-    private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
     @Value("${BANKING_ADMIN_ID}")
@@ -26,11 +25,9 @@ public class AuthService {
 
     public AuthService(
             CustomerRepository customerRepository,
-            PasswordEncoder passwordEncoder,
             JwtService jwtService
     ) {
         this.customerRepository = customerRepository;
-        this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
     }
 
@@ -43,37 +40,21 @@ public class AuthService {
             );
         }
 
-        String token = jwtService.generateToken(
-                adminId,
-                "ADMIN",
-                null
-        );
+        String token = jwtService.generateToken(adminId, "ADMIN", null);
 
         return new LoginResponse(token, "ADMIN", adminId, null);
     }
 
-    public LoginResponse customerLogin(LoginRequest request) {
-        Customer customer = customerRepository.findByPhone(request.username())
+    public LoginResponse customerLogin(CustomerLoginRequest request) {
+        String phone = request.phone().trim();
+        String name = request.name().trim();
+
+        Customer customer = customerRepository
+                .findByPhoneAndNameIgnoreCase(phone, name)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED,
-                        "Invalid mobile number or password"
+                        "Customer name or mobile number does not match"
                 ));
-
-        String passwordHash = customer.getPasswordHash();
-
-        if (passwordHash == null || passwordHash.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Your account password has not been set yet. Please contact the bank administrator."
-            );
-        }
-
-        if (!passwordEncoder.matches(request.password(), passwordHash)) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Invalid mobile number or password"
-            );
-        }
 
         String token = jwtService.generateToken(
                 customer.getPhone(),

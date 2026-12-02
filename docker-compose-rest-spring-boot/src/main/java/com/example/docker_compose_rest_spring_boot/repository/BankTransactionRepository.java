@@ -1,3 +1,4 @@
+
 package com.example.docker_compose_rest_spring_boot.repository;
 
 import com.example.docker_compose_rest_spring_boot.entity.BankTransaction;
@@ -15,6 +16,9 @@ public interface BankTransactionRepository
             Long sourceId, Long destinationId);
 
     List<BankTransaction> findByStatusOrderByCreatedAtDesc(String status);
+
+    // Lightweight dashboard query: fetch only the latest 10 records.
+    List<BankTransaction> findTop10ByStatusOrderByCreatedAtDesc(String status);
 
     long countByStatus(String status);
 }

@@ -1,4 +1,4 @@
-package com.example.docker_compose_rest_spring_boot.controller;
+﻿package com.example.docker_compose_rest_spring_boot.controller;
 
 import com.example.docker_compose_rest_spring_boot.dto.*;
 import com.example.docker_compose_rest_spring_boot.entity.BankTransaction;
@@ -60,7 +60,6 @@ public class TransactionController {
             @Valid @RequestBody DepositRequest request,
             @AuthenticationPrincipal AuthenticatedUser user) {
 
-        verifyCustomerOwnsAccount(user, request.getAccountNumber());
         return transactionService.deposit(request);
     }
 
@@ -98,6 +97,22 @@ public class TransactionController {
         }
 
         return transactionService.getTransactionHistory(accountId);
+    }
+
+    @GetMapping("/dashboard-summary")
+    public Map<String, Object> getDashboardSummary() {
+
+        List<BankTransaction> recentTransactions =
+                bankTransactionRepository
+                        .findTop10ByStatusOrderByCreatedAtDesc("SUCCESS");
+
+        long totalCount =
+                bankTransactionRepository.countByStatus("SUCCESS");
+
+        return Map.of(
+                "totalCount", totalCount,
+                "transactions", recentTransactions
+        );
     }
 
     @GetMapping("/successful")
@@ -139,3 +154,4 @@ public class TransactionController {
         return response;
     }
 }
+
