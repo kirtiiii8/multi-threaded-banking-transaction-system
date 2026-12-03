@@ -1,0 +1,1065 @@
+﻿
+import { useEffect, useState } from "react";
+import {
+  LayoutDashboard, Users, Wallet, ArrowLeftRight,
+  FileText, AlertTriangle, RefreshCw, Plus, Search,
+  X, ArrowLeft, Building2, BarChart3
+} from "lucide-react";
+import {
+  customerAPI, accountAPI, transactionAPI, reportsAPI
+} from "./api";
+import TransactionPanel from "./TransactionPanel";
+import "./App.css";
+
+const getList = (data) =>
+  Array.isArray(data)
+    ? data
+    : Array.isArray(data?.value)
+      ? data.value
+      : [];
+
+const formatMoney = (value) =>
+  `₹${Number(value || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })}`;
+
+const formatDate = (value) =>
+  value ? new Date(value).toLocaleString("en-IN") : "—";
+
+function AdminPanel() {
+  const [active, setActive] = useState("Dashboard");
+  const [customers, setCustomers] = useState([]);
+  const [accounts, setAccounts] = useState([]);
+  const [failed, setFailed] = useState([]);
+  const [successful, setSuccessful] = useState([]);
+  const [successfulCount, setSuccessfulCount] = useState(0);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [showCustomerForm, setShowCustomerForm] = useState(false);
+  const [showAccountForm, setShowAccountForm] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const [customerForm, setCustomerForm] = useState({
+    name: "",
+    email: "",
+    phone: ""
+  });
+
+  const [accountForm, setAccountForm] = useState({
+    customerId: "",
+    initialBalance: "0"
+  });
+
+  const [reportData, setReportData] = useState({
+    topAccounts: [],
+    failedByReason: [],
+    dailyAmounts: [],
+    accountsOver: [],
+    customerHistory: []
+  });
+
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsError, setReportsError] = useState("");
+  const [threshold, setThreshold] = useState("5");
+  const [historyCustomerId, setHistoryCustomerId] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  // Load customers, accounts and transaction records from backend.
+  const loadData = async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const [customerResponse, accountResponse] = await Promise.all([
+        customerAPI.getAll(),
+        accountAPI.getAll()
+      ]);
+
+      setCustomers(getList(customerResponse.data));
+      setAccounts(getList(accountResponse.data));
+    } catch (err) {
+      console.error("Customer/account fetch failed:", err);
+      setError(
+        "Could not load data. Make sure the Spring Boot backend is running."
+      );
+    }
+
+    // Successful transactions are fetched independently.
+    try {
+      const response = await transactionAPI.getSuccessful();
+      const data = response.data || {};
+
+      setSuccessful(getList(data.transactions));
+      setSuccessfulCount(Number(data.totalCount || 0));
+    } catch (err) {
+      console.error("Successful transactions fetch failed:", err);
+      setSuccessful([]);
+      setSuccessfulCount(0);
+    }
+
+    // Failed transactions are also fetched from the database.
+    try {
+      const response = await transactionAPI.getFailed();
+      setFailed(getList(response.data));
+    } catch (err) {
+      console.error("Failed transactions fetch failed:", err);
+      setFailed([]);
+    }
+
+    setLoading(false);
+  };
+
+  const loadReports = async () => {
+    setReportsLoading(true);
+    setReportsError("");
+
+    try {
+      const results = await Promise.allSettled([
+        reportsAPI.topAccounts(),
+        reportsAPI.failedByReason(),
+        reportsAPI.dailyAmounts(),
+        reportsAPI.accountsOver(Number(threshold))
+      ]);
+
+      const keys = [
+        "topAccounts",
+        "failedByReason",
+        "dailyAmounts",
+        "accountsOver"
+      ];
+
+      let failedRequests = 0;
+
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+          setReportData(previous => ({
+            ...previous,
+            [keys[index]]: getList(result.value.data)
+          }));
+        } else {
+          failedRequests++;
+          setReportData(previous => ({
+            ...previous,
+            [keys[index]]: []
+          }));
+        }
+      });
+
+      if (failedRequests > 0) {
+        setReportsError(
+          `${failedRequests} report request(s) failed. Check backend availability and API endpoints.`
+        );
+      }
+    } finally {
+      setReportsLoading(false);
+    }
+  };
+
+  const loadCustomerHistory = async (customerId) => {
+    setHistoryCustomerId(customerId);
+
+    if (!customerId) {
+      setReportData(previous => ({
+        ...previous,
+        customerHistory: []
+      }));
+      return;
+    }
+
+    setHistoryLoading(true);
+
+    try {
+      const response = await reportsAPI.customerHistory(customerId);
+
+      setReportData(previous => ({
+        ...previous,
+        customerHistory: getList(response.data)
+      }));
+    } catch (err) {
+      console.error("Customer history fetch failed:", err);
+
+      setReportData(previous => ({
+        ...previous,
+        customerHistory: []
+      }));
+
+      setReportsError("Could not load customer transaction history.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    if (active === "Reports" && !loading) {
+      loadReports();
+    }
+  }, [active, loading]);
+
+  const notify = (message) => {
+    setNotice(message);
+    setTimeout(() => setNotice(""), 3500);
+  };
+
+  const createCustomer = async (e) => {
+    e.preventDefault();
+
+    try {
+      await customerAPI.create(customerForm);
+
+      setCustomerForm({
+        name: "",
+        email: "",
+        phone: ""
+      });
+
+      setShowCustomerForm(false);
+      await loadData();
+      notify("Customer created successfully.");
+    } catch (err) {
+      notify(
+        err.response?.data?.message || "Could not create customer."
+      );
+    }
+  };
+
+  const createAccount = async (e) => {
+    e.preventDefault();
+
+    try {
+      await accountAPI.create(
+        Number(accountForm.customerId),
+        Number(accountForm.initialBalance)
+      );
+
+      setAccountForm({
+        customerId: "",
+        initialBalance: "0"
+      });
+
+      setShowAccountForm(false);
+      await loadData();
+      notify("Account created successfully.");
+    } catch (err) {
+      notify(
+        err.response?.data?.message || "Could not create account."
+      );
+    }
+  };
+
+  const filteredCustomers = customers.filter((c) =>
+    [c.name, c.email, c.phone, c.customerId].some((v) =>
+      String(v ?? "").toLowerCase().includes(search.toLowerCase())
+    )
+  );
+
+  const filteredAccounts = accounts.filter((a) =>
+    [
+      a.accountNumber,
+      a.accountId,
+      a.status,
+      a.customer?.name
+    ].some((v) =>
+      String(v ?? "").toLowerCase().includes(search.toLowerCase())
+    )
+  );
+
+  // Hide incomplete failure entries in UI only.
+  // No database records are deleted.
+  const visibleFailed = failed.filter((f) =>
+    String(f.reason ?? "").trim().length > 0
+  );
+
+  const filteredFailed = visibleFailed.filter((f) =>
+    [f.transactionId, f.reason].some((v) =>
+      String(v ?? "").toLowerCase().includes(search.toLowerCase())
+    )
+  );
+
+  const filteredSuccessful = successful.filter((t) =>
+    [
+      t.transactionId,
+      t.transactionType,
+      t.status,
+      t.sourceAccount?.accountNumber,
+      t.destinationAccount?.accountNumber
+    ].some((v) =>
+      String(v ?? "").toLowerCase().includes(search.toLowerCase())
+    )
+  );
+
+  const navItems = [
+    { name: "Dashboard", icon: LayoutDashboard },
+    { name: "Customers", icon: Users },
+    { name: "Accounts", icon: Wallet },
+    { name: "Transactions", icon: ArrowLeftRight },
+    { name: "Failed Transactions", icon: AlertTriangle },
+    { name: "Reports", icon: FileText }
+  ];
+
+  const activeAccounts = accounts.filter(
+    (a) => a.status === "ACTIVE"
+  );
+
+  const pageTitle =
+    selectedCustomer && active === "Customers"
+      ? "Customer Details"
+      : active;
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <h2>Bank<span>Core</span></h2>
+        <p className="menu-label">MAIN MENU</p>
+
+        {navItems.map(({ name, icon: Icon }) => (
+          <button
+            key={name}
+            className={`nav-item ${active === name ? "active" : ""}`}
+            onClick={() => {
+              setActive(name);
+              setSelectedCustomer(null);
+              setSearch("");
+            }}
+          >
+            <Icon size={19} />
+            <span>{name}</span>
+          </button>
+        ))}
+
+        <div className="sidebar-bottom">
+          <Building2 size={18} />
+          Banking Management System
+        </div>
+      </aside>
+
+      <main className="main">
+        <header className="topbar">
+          <div>
+            <h2>{pageTitle}</h2>
+            <p>Banking Management / {pageTitle}</p>
+          </div>
+
+          <div className="profile">
+            <button
+              className="icon-button"
+              onClick={loadData}
+              title="Refresh"
+            >
+              <RefreshCw size={18} />
+            </button>
+            <span>Administrator</span>
+          </div>
+        </header>
+
+        {notice && <div className="notice">{notice}</div>}
+        {error && <div className="error-banner">{error}</div>}
+
+        {loading ? (
+          <div className="content-card empty-state">
+            Loading banking data...
+          </div>
+        ) : (
+          <>
+            {/* DASHBOARD */}
+            {active === "Dashboard" && (
+              <>
+                <section className="welcome">
+                  <h1>Welcome to BankCore</h1>
+                  <p>
+                    Monitor customers, accounts and banking operations from one place.
+                  </p>
+                </section>
+
+                <section className="stats">
+                  <div className="stat-card">
+                    <div className="stat-icon purple">
+                      <Users />
+                    </div>
+                    <p>Total Customers</p>
+                    <h2>{customers.length.toLocaleString("en-IN")}</h2>
+                    <span>Registered customers</span>
+                  </div>
+
+                  <div className="stat-card">
+                    <div className="stat-icon blue">
+                      <Wallet />
+                    </div>
+                    <p>Total Accounts</p>
+                    <h2>{accounts.length.toLocaleString("en-IN")}</h2>
+                    <span>{activeAccounts.length} active accounts</span>
+                  </div>
+
+                  <div className="stat-card">
+                    <div className="stat-icon green">
+                      <ArrowLeftRight />
+                    </div>
+                    <p>Successful Transactions</p>
+                    <h2>{successfulCount.toLocaleString("en-IN")}</h2>
+                    <span>Successfully completed transactions</span>
+                  </div>
+
+                  <div className="stat-card">
+                    <div className="stat-icon orange">
+                      <AlertTriangle />
+                    </div>
+                    <p>Failed Transactions</p>
+                    <h2>{visibleFailed.length.toLocaleString("en-IN")}</h2>
+                    <span>Entries with recorded failure reasons</span>
+                  </div>
+                </section>
+
+                <section className="content-card">
+                  <div className="section-heading">
+                    <div>
+                      <h3>Recent Customers</h3>
+                      <p>Latest registered customers</p>
+                    </div>
+
+                    <button
+                      className="secondary-button"
+                      onClick={() => setActive("Customers")}
+                    >
+                      View all
+                    </button>
+                  </div>
+
+                  <DataTable
+                    headers={[
+                      "Customer ID",
+                      "Name",
+                      "Email",
+                      "Phone"
+                    ]}
+                    rows={customers.slice(-5).reverse().map(c => [
+                      c.customerId,
+                      c.name,
+                      c.email,
+                      c.phone
+                    ])}
+                  />
+                </section>
+
+                <section className="content-card">
+                  <div className="section-heading">
+                    <div>
+                      <h3>Recent Successful Transactions</h3>
+                      <p>
+                        Latest successful transactions fetched from the database
+                      </p>
+                    </div>
+
+                    <span className="helper-text">
+                      Total: {successfulCount.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+
+                  <DataTable
+                    headers={[
+                      "Transaction ID",
+                      "Type",
+                      "Amount",
+                      "Source Account",
+                      "Destination Account",
+                      "Date",
+                      "Status"
+                    ]}
+                    rows={successful.slice(0, 10).map(t => [
+                      t.transactionId,
+                      t.transactionType,
+                      formatMoney(t.amount),
+                      t.sourceAccount?.accountNumber || "—",
+                      t.destinationAccount?.accountNumber || "—",
+                      formatDate(t.createdAt),
+                      t.status
+                    ])}
+                  />
+                </section>
+              </>
+            )}
+
+            {/* CUSTOMERS */}
+            {active === "Customers" && (
+              <section className="content-card">
+                {selectedCustomer ? (
+                  <>
+                    <button
+                      className="secondary-button"
+                      onClick={() => setSelectedCustomer(null)}
+                    >
+                      <ArrowLeft size={16} />
+                      Back to Customers
+                    </button>
+
+                    <h3 className="detail-title">
+                      {selectedCustomer.name}
+                    </h3>
+
+                    <p>
+                      Customer ID: {selectedCustomer.customerId}
+                    </p>
+
+                    <p>
+                      Email: {selectedCustomer.email || "—"} |
+                      Phone: {selectedCustomer.phone || "—"}
+                    </p>
+
+                    <h3 className="detail-title">Linked Accounts</h3>
+
+                    <DataTable
+                      headers={[
+                        "Account Number",
+                        "Account ID",
+                        "Balance",
+                        "Status"
+                      ]}
+                      rows={accounts
+                        .filter(a =>
+                          String(a.customer?.customerId) ===
+                          String(selectedCustomer.customerId)
+                        )
+                        .map(a => [
+                          a.accountNumber,
+                          a.accountId,
+                          formatMoney(a.balance),
+                          a.status
+                        ])}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <div className="section-heading">
+                      <div>
+                        <h3>Customer Directory</h3>
+                        <p>Manage registered bank customers</p>
+                      </div>
+
+                      <button
+                        className="primary-button"
+                        onClick={() =>
+                          setShowCustomerForm(!showCustomerForm)
+                        }
+                      >
+                        <Plus size={17} />
+                        Add Customer
+                      </button>
+                    </div>
+
+                    {showCustomerForm && (
+                      <form
+                        className="form-grid"
+                        onSubmit={createCustomer}
+                      >
+                        <input
+                          required
+                          placeholder="Customer name"
+                          value={customerForm.name}
+                          onChange={e => setCustomerForm({
+                            ...customerForm,
+                            name: e.target.value
+                          })}
+                        />
+
+                        <input
+                          type="email"
+                          placeholder="Email address"
+                          value={customerForm.email}
+                          onChange={e => setCustomerForm({
+                            ...customerForm,
+                            email: e.target.value
+                          })}
+                        />
+
+                        <input
+                          placeholder="Phone number"
+                          value={customerForm.phone}
+                          onChange={e => setCustomerForm({
+                            ...customerForm,
+                            phone: e.target.value
+                          })}
+                        />
+
+                        <button
+                          className="primary-button"
+                          type="submit"
+                        >
+                          Save Customer
+                        </button>
+                      </form>
+                    )}
+
+                    <SearchBar
+                      value={search}
+                      onChange={setSearch}
+                    />
+
+                    <DataTable
+                      headers={[
+                        "Customer ID",
+                        "Name",
+                        "Email",
+                        "Phone",
+                        "Details"
+                      ]}
+                      rows={filteredCustomers.map(c => [
+                        c.customerId,
+                        c.name,
+                        c.email,
+                        c.phone,
+                        <button
+                          className="text-button"
+                          onClick={() => setSelectedCustomer(c)}
+                        >
+                          View details
+                        </button>
+                      ])}
+                    />
+                  </>
+                )}
+              </section>
+            )}
+
+            {/* ACCOUNTS */}
+            {active === "Accounts" && (
+              <section className="content-card">
+                <div className="section-heading">
+                  <div>
+                    <h3>Account Directory</h3>
+                    <p>View and create customer accounts</p>
+                  </div>
+
+                  <button
+                    className="primary-button"
+                    onClick={() =>
+                      setShowAccountForm(!showAccountForm)
+                    }
+                  >
+                    <Plus size={17} />
+                    Add Account
+                  </button>
+                </div>
+
+                {showAccountForm && (
+                  <form
+                    className="form-grid"
+                    onSubmit={createAccount}
+                  >
+                    <select
+                      required
+                      value={accountForm.customerId}
+                      onChange={e => setAccountForm({
+                        ...accountForm,
+                        customerId: e.target.value
+                      })}
+                    >
+                      <option value="">
+                        Select existing customer
+                      </option>
+
+                      {customers.map(c => (
+                        <option
+                          key={c.customerId}
+                          value={c.customerId}
+                        >
+                          {c.name} (ID: {c.customerId})
+                        </option>
+                      ))}
+                    </select>
+
+                    <input
+                      required
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="Initial balance"
+                      value={accountForm.initialBalance}
+                      onChange={e => setAccountForm({
+                        ...accountForm,
+                        initialBalance: e.target.value
+                      })}
+                    />
+
+                    <button
+                      className="primary-button"
+                      type="submit"
+                    >
+                      Create Account
+                    </button>
+                  </form>
+                )}
+
+                <SearchBar
+                  value={search}
+                  onChange={setSearch}
+                />
+
+                <DataTable
+                  headers={[
+                    "Account Number",
+                    "Account ID",
+                    "Customer",
+                    "Balance",
+                    "Status"
+                  ]}
+                  rows={filteredAccounts.map(a => [
+                    a.accountNumber,
+                    a.accountId,
+                    a.customer?.name || a.customer?.customerId || "—",
+                    formatMoney(a.balance),
+                    a.status
+                  ])}
+                />
+              </section>
+            )}
+
+            {/* TRANSACTIONS */}
+            {active === "Transactions" && (
+              <section className="content-card">
+                <div className="section-heading">
+                  <div>
+                    <h3>Banking Transactions</h3>
+                    <p>Deposit, withdraw and transfer funds</p>
+                  </div>
+                </div>
+
+                <TransactionPanel
+                  accounts={accounts}
+                  onSuccess={loadData}
+                />
+              </section>
+            )}
+
+            {/* FAILED TRANSACTIONS */}
+            {active === "Failed Transactions" && (
+              <section className="content-card">
+                <div className="section-heading">
+                  <div>
+                    <h3>Failed Transactions</h3>
+                    <p>
+                      Review unsuccessful transaction attempts
+                    </p>
+                  </div>
+                </div>
+
+                <SearchBar
+                  value={search}
+                  onChange={setSearch}
+                />
+
+                <DataTable
+                  headers={[
+                    "Failure ID",
+                    "Transaction ID",
+                    "Reason",
+                    "Failed At"
+                  ]}
+                  rows={filteredFailed.map(f => [
+                    f.failureId,
+                    f.transactionId || "—",
+                    f.reason,
+                    formatDate(f.failedAt)
+                  ])}
+                />
+
+                {visibleFailed.length === 0 && (
+                  <p className="helper-text">
+                    No complete failed transaction records were returned by the backend.
+                  </p>
+                )}
+              </section>
+            )}
+
+            {/* REPORTS */}
+            {active === "Reports" && (
+              <div className="reports-page">
+                <div className="section-heading">
+                  <div>
+                    <h3>
+                      <BarChart3 size={20} />
+                      Banking Reports
+                    </h3>
+                    <p>
+                      Live reports generated from the banking database
+                    </p>
+                  </div>
+
+                  <button
+                    className="secondary-button"
+                    onClick={loadReports}
+                    disabled={reportsLoading}
+                  >
+                    <RefreshCw size={16} />
+                    {reportsLoading ? "Loading..." : "Refresh Reports"}
+                  </button>
+                </div>
+
+                {reportsError && (
+                  <div className="error-banner">
+                    {reportsError}
+                  </div>
+                )}
+
+                {reportsLoading && (
+                  <p className="helper-text">
+                    Loading report data from backend...
+                  </p>
+                )}
+
+                <section className="content-card">
+                  <div className="section-heading">
+                    <div>
+                      <h3>1. Top 10 Accounts by Transaction Volume</h3>
+                      <p>
+                        Accounts ranked by successful transactions
+                      </p>
+                    </div>
+                  </div>
+
+                  <DataTable
+                    headers={[
+                      "Rank",
+                      "Account Number",
+                      "Customer",
+                      "Transaction Count"
+                    ]}
+                    rows={reportData.topAccounts.map((r, i) => [
+                      i + 1,
+                      r.accountNumber,
+                      r.customerName,
+                      r.transactionCount
+                    ])}
+                  />
+                </section>
+
+                <section className="content-card">
+                  <div className="section-heading">
+                    <div>
+                      <h3>2. Failed Transactions by Reason</h3>
+                      <p>
+                        Failure count grouped by recorded reason
+                      </p>
+                    </div>
+                  </div>
+
+                  <DataTable
+                    headers={[
+                      "Failure Reason",
+                      "Failure Count"
+                    ]}
+                    rows={reportData.failedByReason
+                      .filter(r => String(r.reason ?? "").trim())
+                      .map(r => [
+                        r.reason,
+                        r.failureCount
+                      ])}
+                  />
+                </section>
+
+                <section className="content-card">
+                  <div className="section-heading">
+                    <div>
+                      <h3>3. Daily Transaction Amount by Type</h3>
+                      <p>
+                        Successful transaction totals grouped by date and type
+                      </p>
+                    </div>
+                  </div>
+
+                  <DataTable
+                    headers={[
+                      "Date",
+                      "Transaction Type",
+                      "Transaction Count",
+                      "Total Amount"
+                    ]}
+                    rows={reportData.dailyAmounts.map(r => [
+                      r.transactionDate
+                        ? new Date(r.transactionDate).toLocaleDateString("en-IN")
+                        : "—",
+                      r.transactionType,
+                      r.transactionCount,
+                      formatMoney(r.totalAmount)
+                    ])}
+                  />
+                </section>
+
+                <section className="content-card">
+                  <div className="section-heading">
+                    <div>
+                      <h3>4. Accounts with More Than N Transactions</h3>
+                      <p>
+                        Choose a transaction threshold to filter accounts
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="form-grid">
+                    <input
+                      type="number"
+                      min="0"
+                      value={threshold}
+                      onChange={e => setThreshold(e.target.value)}
+                      placeholder="Enter transaction threshold"
+                    />
+
+                    <button
+                      className="primary-button"
+                      onClick={loadReports}
+                      disabled={
+                        reportsLoading ||
+                        threshold === "" ||
+                        Number(threshold) < 0
+                      }
+                    >
+                      Generate Report
+                    </button>
+                  </div>
+
+                  <DataTable
+                    headers={[
+                      "Account Number",
+                      "Customer",
+                      "Transaction Count"
+                    ]}
+                    rows={reportData.accountsOver.map(r => [
+                      r.accountNumber,
+                      r.customerName,
+                      r.transactionCount
+                    ])}
+                  />
+                </section>
+
+                <section className="content-card">
+                  <div className="section-heading">
+                    <div>
+                      <h3>5. Complete Customer Transaction History</h3>
+                      <p>
+                        View transactions associated with a customer's accounts
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="form-grid">
+                    <select
+                      value={historyCustomerId}
+                      onChange={e =>
+                        loadCustomerHistory(e.target.value)
+                      }
+                    >
+                      <option value="">
+                        Select a customer
+                      </option>
+
+                      {customers.map(c => (
+                        <option
+                          key={c.customerId}
+                          value={c.customerId}
+                        >
+                          {c.name} (ID: {c.customerId})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {historyLoading && (
+                    <p className="helper-text">
+                      Loading customer history...
+                    </p>
+                  )}
+
+                  <DataTable
+                    headers={[
+                      "Transaction ID",
+                      "Type",
+                      "Amount",
+                      "Status",
+                      "Source Account",
+                      "Destination Account",
+                      "Date"
+                    ]}
+                    rows={reportData.customerHistory.map(r => [
+                      r.transactionId,
+                      r.transactionType,
+                      formatMoney(r.amount),
+                      r.status,
+                      r.sourceAccount,
+                      r.destinationAccount,
+                      formatDate(r.createdAt)
+                    ])}
+                  />
+                </section>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function SearchBar({ value, onChange }) {
+  return (
+    <div className="search-wrap">
+      <Search size={17} />
+
+      <input
+        placeholder="Search records..."
+        value={value}
+        onChange={e => onChange(e.target.value)}
+      />
+
+      {value && (
+        <button onClick={() => onChange("")}>
+          <X size={16} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function DataTable({ headers, rows }) {
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            {headers.map((h, i) => (
+              <th key={i}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {rows.length ? (
+            rows.map((row, i) => (
+              <tr key={i}>
+                {row.map((cell, j) => (
+                  <td key={j}>{cell ?? "—"}</td>
+                ))}
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td
+                colSpan={headers.length}
+                className="empty-cell"
+              >
+                No records found.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default AdminPanel;
