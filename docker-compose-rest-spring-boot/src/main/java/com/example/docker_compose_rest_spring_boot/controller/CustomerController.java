@@ -1,6 +1,7 @@
 package com.example.docker_compose_rest_spring_boot.controller;
 
 import com.example.docker_compose_rest_spring_boot.dto.CreateCustomerRequest;
+import com.example.docker_compose_rest_spring_boot.dto.CreateCustomerResponse;
 import com.example.docker_compose_rest_spring_boot.entity.Customer;
 import com.example.docker_compose_rest_spring_boot.security.AuthenticatedUser;
 import com.example.docker_compose_rest_spring_boot.service.CustomerService;
@@ -21,7 +22,8 @@ public class CustomerController {
     }
 
     @PostMapping
-    public Customer createCustomer(@Valid @RequestBody CreateCustomerRequest request) {
+    public CreateCustomerResponse createCustomer(
+            @Valid @RequestBody CreateCustomerRequest request) {
         return customerService.createCustomer(request);
     }
 
@@ -31,9 +33,7 @@ public class CustomerController {
     }
 
     @GetMapping("/me")
-    public Customer getMyProfile(
-            @AuthenticationPrincipal AuthenticatedUser user
-    ) {
+    public Customer getMyProfile(@AuthenticationPrincipal AuthenticatedUser user) {
         return customerService.getCustomerById(user.customerId());
     }
 

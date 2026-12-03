@@ -1,15 +1,16 @@
+
 package com.example.docker_compose_rest_spring_boot;
 
 import com.example.docker_compose_rest_spring_boot.dto.*;
 import com.example.docker_compose_rest_spring_boot.entity.*;
 import com.example.docker_compose_rest_spring_boot.exception.InsufficientBalanceException;
+import com.example.docker_compose_rest_spring_boot.exception.DuplicateTransactionException;
+import com.example.docker_compose_rest_spring_boot.exception.InvalidTransactionException;
 import com.example.docker_compose_rest_spring_boot.repository.*;
 import com.example.docker_compose_rest_spring_boot.service.*;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.example.docker_compose_rest_spring_boot.exception.DuplicateTransactionException;
-import com.example.docker_compose_rest_spring_boot.exception.InvalidTransactionException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -22,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -71,8 +73,9 @@ class TransactionServiceTests {
         assertEquals(new BigDecimal("1200.00"), account.getBalance());
         assertEquals("DEPOSIT", result.getTransactionType());
         assertEquals("SUCCESS", result.getStatus());
+
         verify(loggingService).logSuccess(
-                any(), eq("DEPOSIT"), anyLong());
+                any(), eq("DEPOSIT"), isNull(), eq("TEST1001"), anyLong());
     }
 
     @Test
@@ -112,13 +115,17 @@ class TransactionServiceTests {
         );
 
         assertEquals(new BigDecimal("1000.00"), account.getBalance());
+
         verify(loggingService).logFailure(
-        eq("WITHDRAWAL"),
-        eq("withdraw-002"),
-        eq(new BigDecimal("5000.00")),
-        anyLong(),
-        any(RuntimeException.class)
-);
+                eq("WITHDRAWAL"),
+                eq("withdraw-002"),
+                eq(new BigDecimal("5000.00")),
+                eq("TEST1001"),
+                isNull(),
+                anyLong(),
+                any(RuntimeException.class)
+        );
+
         verify(transactionRepository, never())
                 .saveAndFlush(any(BankTransaction.class));
     }
@@ -141,8 +148,9 @@ class TransactionServiceTests {
         );
 
         assertEquals(new BigDecimal("1000.00"), account.getBalance());
-        verify(accountRepository, never())
-                .findByAccountNumberWithLock(any());
+
+        verify(accountRepository)
+                .findByAccountNumberWithLock("TEST1001");
     }
 
     @Test
@@ -218,8 +226,9 @@ class TransactionServiceTests {
 
         verify(accountRepository).save(account);
         verify(accountRepository).save(destination);
-        verify(loggingService).logSuccess(
-                any(), eq("TRANSFER"), anyLong());
-    }
 
+        verify(loggingService).logSuccess(
+                any(), eq("TRANSFER"),
+                eq("TEST1001"), eq("TEST2002"), anyLong());
+    }
 }

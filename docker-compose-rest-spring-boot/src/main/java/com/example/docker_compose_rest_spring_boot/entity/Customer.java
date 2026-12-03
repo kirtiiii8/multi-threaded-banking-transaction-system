@@ -1,8 +1,8 @@
-
 package com.example.docker_compose_rest_spring_boot.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "customer")
@@ -22,54 +22,55 @@ public class Customer {
     @Column(unique = true, length = 15)
     private String phone;
 
-    // Null means customer has not activated their login yet.
     @JsonIgnore
     @Column(name = "password_hash", length = 255)
     private String passwordHash;
 
-    public Customer() {
-    }
+    @JsonIgnore
+    @Column(name = "activation_code_hash", length = 255)
+    private String activationCodeHash;
 
-    public Long getCustomerId() {
-        return customerId;
-    }
+    @JsonIgnore
+    @Column(name = "activation_code_expires_at")
+    private LocalDateTime activationCodeExpiresAt;
 
-    public void setCustomerId(Long customerId) {
-        this.customerId = customerId;
-    }
+    @JsonIgnore
+    @Column(name = "pin_hash", length = 255)
+    private String pinHash;
 
-    public String getName() {
-        return name;
-    }
+    public Customer() {}
 
-    public void setName(String name) {
-        this.name = name;
-    }
+    public Long getCustomerId() { return customerId; }
+    public void setCustomerId(Long customerId) { this.customerId = customerId; }
 
-    public String getEmail() {
-        return email;
-    }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
-    public String getPhone() {
-        return phone;
-    }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 
-    public void setPhone(String phone) {
-        this.phone = phone;
+    @JsonIgnore
+    public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+
+    @JsonIgnore
+    public String getActivationCodeHash() { return activationCodeHash; }
+    public void setActivationCodeHash(String activationCodeHash) {
+        this.activationCodeHash = activationCodeHash;
     }
 
     @JsonIgnore
-    public String getPasswordHash() {
-        return passwordHash;
+    public LocalDateTime getActivationCodeExpiresAt() { return activationCodeExpiresAt; }
+    public void setActivationCodeExpiresAt(LocalDateTime activationCodeExpiresAt) {
+        this.activationCodeExpiresAt = activationCodeExpiresAt;
     }
 
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
-    }
+    @JsonIgnore
+    public String getPinHash() { return pinHash; }
+    public void setPinHash(String pinHash) { this.pinHash = pinHash; }
 
     @JsonIgnore
     public boolean isActivated() {

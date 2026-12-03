@@ -48,6 +48,95 @@ public class TransactionService {
         }
     }
 
+    // Validate idempotency key format without querying the database.
+    private void validateIdempotencyKeyFormat(String key) {
+        if (key == null || key.isBlank()) {
+            throw new InvalidTransactionException("Idempotency key is required");
+        }
+    }
+
+    // Find and validate an identical transfer replay.
+    private BankTransaction findMatchingTransferReplay(
+            String key, String sourceAccountNumber,
+            String destinationAccountNumber, BigDecimal amount) {
+
+        BankTransaction existing =
+                transactionRepository.findByIdempotencyKey(key).orElse(null);
+
+        if (existing == null) {
+            return null;
+        }
+
+        boolean sameRequest =
+                "TRANSFER".equals(existing.getTransactionType())
+                && existing.getAmount() != null
+                && existing.getAmount().compareTo(amount) == 0
+                && existing.getSourceAccount() != null
+                && sourceAccountNumber.equals(
+                        existing.getSourceAccount().getAccountNumber())
+                && existing.getDestinationAccount() != null
+                && destinationAccountNumber.equals(
+                        existing.getDestinationAccount().getAccountNumber());
+
+        if (!sameRequest) {
+            throw new DuplicateTransactionException(
+                    "Idempotency key already used for a different request");
+        }
+
+        return existing;
+    }
+    // Find and validate an identical deposit replay.
+    private BankTransaction findMatchingDepositReplay(
+            String key, String accountNumber, BigDecimal amount) {
+
+        BankTransaction existing =
+                transactionRepository.findByIdempotencyKey(key).orElse(null);
+
+        if (existing == null) {
+            return null;
+        }
+
+        boolean sameRequest =
+                "DEPOSIT".equals(existing.getTransactionType())
+                && existing.getAmount() != null
+                && existing.getAmount().compareTo(amount) == 0
+                && existing.getDestinationAccount() != null
+                && accountNumber.equals(
+                        existing.getDestinationAccount().getAccountNumber());
+
+        if (!sameRequest) {
+            throw new DuplicateTransactionException(
+                    "Idempotency key was already used for a different request");
+        }
+
+        return existing;
+    }
+    // Find and validate an identical withdrawal replay.
+    private BankTransaction findMatchingWithdrawalReplay(
+            String key, String accountNumber, BigDecimal amount) {
+
+        BankTransaction existing =
+                transactionRepository.findByIdempotencyKey(key).orElse(null);
+
+        if (existing == null) {
+            return null;
+        }
+
+        boolean sameRequest =
+                "WITHDRAWAL".equals(existing.getTransactionType())
+                && existing.getAmount() != null
+                && existing.getAmount().compareTo(amount) == 0
+                && existing.getSourceAccount() != null
+                && accountNumber.equals(
+                        existing.getSourceAccount().getAccountNumber());
+
+        if (!sameRequest) {
+            throw new DuplicateTransactionException(
+                    "Idempotency key was already used for a different request");
+        }
+
+        return existing;
+    }
     // Validate transaction amount
     private void validateAmount(BigDecimal amount) {
 
@@ -86,25 +175,14 @@ public class TransactionService {
     }
 
     // Record failed transaction independently
-    private void recordFailure(
-            String operation,
-            String key,
-            BigDecimal amount,
-            long startTime,
-            RuntimeException exception) {
+    private void recordFailure(String operation, String key, BigDecimal amount, String sourceAccountNumber, String destinationAccountNumber, long startTime, RuntimeException exception) {
 
         try {
 
             long duration =
                     (System.nanoTime() - startTime) / 1_000_000;
 
-            loggingService.logFailure(
-                    operation,
-                    key,
-                    amount,
-                    duration,
-                    exception
-            );
+            loggingService.logFailure(operation, key, amount, sourceAccountNumber, destinationAccountNumber, duration, exception);
 
         } catch (RuntimeException loggingException) {
 
@@ -126,13 +204,20 @@ public class TransactionService {
             }
 
             validateAmount(request.getAmount());
-            validateIdempotencyKey(request.getIdempotencyKey());
+            validateIdempotencyKeyFormat(request.getIdempotencyKey());
 
             Account account = getLockedActiveAccount(
                     request.getAccountNumber());
 
-            // Recheck after acquiring the account lock.
-            validateIdempotencyKey(request.getIdempotencyKey());
+            // Return the original transaction for an identical retry.
+            BankTransaction replay = findMatchingDepositReplay(
+                    request.getIdempotencyKey(),
+                    request.getAccountNumber(),
+                    request.getAmount());
+
+            if (replay != null) {
+                return replay;
+            }
 
             account.setBalance(
                     account.getBalance().add(request.getAmount()));
@@ -151,23 +236,13 @@ public class TransactionService {
             BankTransaction saved =
                     transactionRepository.saveAndFlush(transaction);
 
-            loggingService.logSuccess(
-                    saved.getTransactionId(),
-                    "DEPOSIT",
-                    (System.nanoTime() - startTime) / 1_000_000
-            );
+            loggingService.logSuccess(saved.getTransactionId(), "DEPOSIT", null, account.getAccountNumber(), (System.nanoTime() - startTime) / 1_000_000);
 
             return saved;
 
         } catch (RuntimeException exception) {
 
-            recordFailure(
-                    "DEPOSIT",
-                    request == null ? null : request.getIdempotencyKey(),
-                    request == null ? null : request.getAmount(),
-                    startTime,
-                    exception
-            );
+            recordFailure("DEPOSIT", request == null ? null : request.getIdempotencyKey(), request == null ? null : request.getAmount(), null, request == null ? null : request.getAccountNumber(), startTime, exception);
 
             throw exception;
         }
@@ -187,13 +262,20 @@ public class TransactionService {
             }
 
             validateAmount(request.getAmount());
-            validateIdempotencyKey(request.getIdempotencyKey());
+            validateIdempotencyKeyFormat(request.getIdempotencyKey());
 
             Account account = getLockedActiveAccount(
                     request.getAccountNumber());
 
-            // Recheck after acquiring the account lock.
-            validateIdempotencyKey(request.getIdempotencyKey());
+            // Return the original transaction for an identical retry.
+            BankTransaction replay = findMatchingWithdrawalReplay(
+                    request.getIdempotencyKey(),
+                    request.getAccountNumber(),
+                    request.getAmount());
+
+            if (replay != null) {
+                return replay;
+            }
 
             if (account.getBalance().compareTo(
                     request.getAmount()) < 0) {
@@ -219,23 +301,13 @@ public class TransactionService {
             BankTransaction saved =
                     transactionRepository.saveAndFlush(transaction);
 
-            loggingService.logSuccess(
-                    saved.getTransactionId(),
-                    "WITHDRAWAL",
-                    (System.nanoTime() - startTime) / 1_000_000
-            );
+            loggingService.logSuccess(saved.getTransactionId(), "WITHDRAWAL", account.getAccountNumber(), null, (System.nanoTime() - startTime) / 1_000_000);
 
             return saved;
 
         } catch (RuntimeException exception) {
 
-            recordFailure(
-                    "WITHDRAWAL",
-                    request == null ? null : request.getIdempotencyKey(),
-                    request == null ? null : request.getAmount(),
-                    startTime,
-                    exception
-            );
+            recordFailure("WITHDRAWAL", request == null ? null : request.getIdempotencyKey(), request == null ? null : request.getAmount(), request == null ? null : request.getAccountNumber(), null, startTime, exception);
 
             throw exception;
         }
@@ -255,7 +327,7 @@ public class TransactionService {
             }
 
             validateAmount(request.getAmount());
-            validateIdempotencyKey(request.getIdempotencyKey());
+            validateIdempotencyKeyFormat(request.getIdempotencyKey());
 
             validateAccountNumber(
                     request.getSourceAccountNumber());
@@ -287,8 +359,16 @@ public class TransactionService {
 
             Account second = getLockedActiveAccount(secondNumber);
 
-            // Recheck after acquiring both account locks.
-            validateIdempotencyKey(request.getIdempotencyKey());
+            // Return the original transaction for an identical retry.
+            BankTransaction replay = findMatchingTransferReplay(
+                    request.getIdempotencyKey(),
+                    request.getSourceAccountNumber(),
+                    request.getDestinationAccountNumber(),
+                    request.getAmount());
+
+            if (replay != null) {
+                return replay;
+            }
 
             Account source = first.getAccountNumber().equals(
                     request.getSourceAccountNumber())
@@ -327,23 +407,13 @@ public class TransactionService {
             BankTransaction saved =
                     transactionRepository.saveAndFlush(transaction);
 
-            loggingService.logSuccess(
-                    saved.getTransactionId(),
-                    "TRANSFER",
-                    (System.nanoTime() - startTime) / 1_000_000
-            );
+            loggingService.logSuccess(saved.getTransactionId(), "TRANSFER", source.getAccountNumber(), destination.getAccountNumber(), (System.nanoTime() - startTime) / 1_000_000);
 
             return saved;
 
         } catch (RuntimeException exception) {
 
-            recordFailure(
-                    "TRANSFER",
-                    request == null ? null : request.getIdempotencyKey(),
-                    request == null ? null : request.getAmount(),
-                    startTime,
-                    exception
-            );
+            recordFailure("TRANSFER", request == null ? null : request.getIdempotencyKey(), request == null ? null : request.getAmount(), request == null ? null : request.getSourceAccountNumber(), request == null ? null : request.getDestinationAccountNumber(), startTime, exception);
 
             throw exception;
         }

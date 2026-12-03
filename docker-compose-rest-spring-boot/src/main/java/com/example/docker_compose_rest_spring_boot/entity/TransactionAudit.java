@@ -15,6 +15,12 @@ public class TransactionAudit {
     @Column(name = "transaction_id", nullable = false, length = 50)
     private String transactionId;
 
+    @Column(name = "source_account_number", length = 50)
+    private String sourceAccountNumber;
+
+    @Column(name = "destination_account_number", length = 50)
+    private String destinationAccountNumber;
+
     @Column(name = "event_timestamp")
     private LocalDateTime eventTimestamp;
 
@@ -50,6 +56,22 @@ public class TransactionAudit {
 
     public void setTransactionId(String transactionId) {
         this.transactionId = transactionId;
+    }
+
+    public String getSourceAccountNumber() {
+        return sourceAccountNumber;
+    }
+
+    public void setSourceAccountNumber(String sourceAccountNumber) {
+        this.sourceAccountNumber = sourceAccountNumber;
+    }
+
+    public String getDestinationAccountNumber() {
+        return destinationAccountNumber;
+    }
+
+    public void setDestinationAccountNumber(String destinationAccountNumber) {
+        this.destinationAccountNumber = destinationAccountNumber;
     }
 
     public LocalDateTime getEventTimestamp() {

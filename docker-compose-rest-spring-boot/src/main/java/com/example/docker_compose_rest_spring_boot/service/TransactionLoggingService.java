@@ -1,4 +1,3 @@
-
 package com.example.docker_compose_rest_spring_boot.service;
 
 import com.example.docker_compose_rest_spring_boot.exception.FailureDetails;
@@ -40,12 +39,19 @@ public class TransactionLoggingService {
     }
 
     @Transactional
-    public void logSuccess(String transactionId, String operation, long duration) {
+    public void logSuccess(
+            String transactionId,
+            String operation,
+            String sourceAccountNumber,
+            String destinationAccountNumber,
+            long duration) {
 
         String threadName = Thread.currentThread().getName();
 
         TransactionAudit audit = new TransactionAudit();
         audit.setTransactionId(transactionId);
+        audit.setSourceAccountNumber(sourceAccountNumber);
+        audit.setDestinationAccountNumber(destinationAccountNumber);
         audit.setThreadName(threadName);
         audit.setOperation(operation);
         audit.setResult("SUCCESS");
@@ -56,6 +62,11 @@ public class TransactionLoggingService {
         try {
             MDC.put("transactionId", transactionId);
             MDC.put("operation", operation);
+            MDC.put("sourceAccountNumber",
+                    sourceAccountNumber == null ? "N/A" : sourceAccountNumber);
+            MDC.put("destinationAccountNumber",
+                    destinationAccountNumber == null ? "N/A" : destinationAccountNumber);
+            MDC.put("threadName", threadName);
             MDC.put("result", "SUCCESS");
             MDC.put("durationMs", String.valueOf(duration));
 
@@ -70,6 +81,8 @@ public class TransactionLoggingService {
             String operation,
             String requestKey,
             BigDecimal amount,
+            String sourceAccountNumber,
+            String destinationAccountNumber,
             long duration,
             RuntimeException exception) {
 
@@ -84,6 +97,11 @@ public class TransactionLoggingService {
             try {
                 MDC.put("transactionId", requestKey);
                 MDC.put("operation", operation);
+                MDC.put("sourceAccountNumber",
+                        sourceAccountNumber == null ? "N/A" : sourceAccountNumber);
+                MDC.put("destinationAccountNumber",
+                        destinationAccountNumber == null ? "N/A" : destinationAccountNumber);
+                MDC.put("threadName", threadName);
                 MDC.put("result", "REJECTED");
                 MDC.put("durationMs", String.valueOf(duration));
                 MDC.put("errorCategory", errorCategory);
@@ -110,6 +128,8 @@ public class TransactionLoggingService {
 
         TransactionAudit audit = new TransactionAudit();
         audit.setTransactionId(failureTransactionId);
+        audit.setSourceAccountNumber(sourceAccountNumber);
+        audit.setDestinationAccountNumber(destinationAccountNumber);
         audit.setThreadName(threadName);
         audit.setOperation(operation);
         audit.setResult("FAILED");
@@ -129,6 +149,11 @@ public class TransactionLoggingService {
         try {
             MDC.put("transactionId", failureTransactionId);
             MDC.put("operation", operation);
+            MDC.put("sourceAccountNumber",
+                    sourceAccountNumber == null ? "N/A" : sourceAccountNumber);
+            MDC.put("destinationAccountNumber",
+                    destinationAccountNumber == null ? "N/A" : destinationAccountNumber);
+            MDC.put("threadName", threadName);
             MDC.put("result", "FAILED");
             MDC.put("durationMs", String.valueOf(duration));
             MDC.put("errorCategory", errorCategory);

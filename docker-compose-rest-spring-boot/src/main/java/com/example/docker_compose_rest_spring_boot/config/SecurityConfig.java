@@ -1,4 +1,4 @@
-﻿package com.example.docker_compose_rest_spring_boot.config;
+package com.example.docker_compose_rest_spring_boot.config;
 
 import com.example.docker_compose_rest_spring_boot.security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
@@ -32,6 +32,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                 // Login endpoints are public.
+                .requestMatchers("/api/auth/customer/pin/setup").hasRole("CUSTOMER")
                 .requestMatchers("/api/auth/**").permitAll()
 
                 // Customer's own profile and accounts.

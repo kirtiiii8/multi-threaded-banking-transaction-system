@@ -17,7 +17,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -68,7 +70,8 @@ class TransactionRollbackIntegrationTests {
     private void forceSuccessLoggingFailure() {
         doThrow(new RuntimeException("SIMULATED_LOGGING_FAILURE"))
                 .when(loggingService)
-                .logSuccess(anyString(), anyString(), anyLong());
+                .logSuccess(anyString(), anyString(),
+                        any(), any(), anyLong());
     }
 
     private void verifyFailureWasPersisted(String requestKey) {
@@ -83,11 +86,22 @@ class TransactionRollbackIntegrationTests {
     }
 
     private void cleanup(String requestKey, Account... accounts) {
-        List<String> transactionIds = jdbcTemplate.query(
-                "SELECT transaction_id FROM failed_transaction WHERE request_key = ?",
-                (rs, rowNum) -> rs.getString("transaction_id"),
-                requestKey
-        );
+        Set<String> transactionIds = new LinkedHashSet<>();
+
+        for (Account account : accounts) {
+            if (account != null && account.getAccountId() != null) {
+                List<String> ids = jdbcTemplate.query(
+                        "SELECT transaction_id FROM bank_transaction " +
+                        "WHERE source_account_id = ? " +
+                        "OR destination_account_id = ?",
+                        (rs, rowNum) -> rs.getString("transaction_id"),
+                        account.getAccountId(),
+                        account.getAccountId()
+                );
+
+                transactionIds.addAll(ids);
+            }
+        }
 
         for (String transactionId : transactionIds) {
             jdbcTemplate.update(
@@ -138,7 +152,6 @@ class TransactionRollbackIntegrationTests {
                     "Deposit balance change must roll back");
 
             verifyFailureWasPersisted(key);
-
             System.out.println("DEPOSIT ROLLBACK TEST PASSED");
 
         } finally {
@@ -172,7 +185,6 @@ class TransactionRollbackIntegrationTests {
                     "Withdrawal balance change must roll back");
 
             verifyFailureWasPersisted(key);
-
             System.out.println("WITHDRAWAL ROLLBACK TEST PASSED");
 
         } finally {
@@ -215,7 +227,6 @@ class TransactionRollbackIntegrationTests {
                     "Destination account credit must roll back");
 
             verifyFailureWasPersisted(key);
-
             System.out.println("TRANSFER ROLLBACK TEST PASSED");
 
         } finally {
