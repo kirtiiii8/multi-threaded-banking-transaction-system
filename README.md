@@ -888,5 +888,5 @@ Technologies Used: Java, Spring Boot, React, MySQL, REST APIs, Spring Data JPA, 
 
 
 
-Project Status: Work in Progress.
+Project status: Work in Progress.
 
