@@ -1,892 +1,348 @@
-MULTI-THREADED BANKING TRANSACTION PROCESSING SYSTEM
+# Multi-Threaded Banking Transaction Processing System
+
+A full-stack banking application developed using **Java 22, Spring Boot 4.0.1, React 19 and MySQL 8**. The application provides separate Admin and Customer Panels for managing customers, bank accounts and banking transactions.
+
+Administrators can create customers, manage bank accounts, monitor transactions, view failed transactions and generate reports. Customers can activate their accounts, log in, view their linked bank accounts and perform banking operations such as deposits, withdrawals and fund transfers.
+
+The system focuses on secure and reliable transaction processing using database transactions, pessimistic locking, duplicate transaction prevention, audit logging, concurrency handling and performance testing.
+
+---
+
+## Tech Stack
+
+| Component | Technology |
+|---|---|
+| Programming Language | Java 22 |
+| Backend Framework | Spring Boot 4.0.1 |
+| Frontend | React 19 |
+| Database | MySQL 8 |
+| ORM | Spring Data JPA / Hibernate |
+| Build Tool | Maven |
+| Frontend Build Tool | Vite 8 |
+| Runtime Environment | Node.js 24 |
+| Package Manager | npm 11 |
+| API Testing | Postman |
+| IDE | Visual Studio Code |
+| Security | Spring Security, JWT and BCrypt |
+| Testing Framework | JUnit 5 and Spring Boot Test |
+
+---
+
+## Features Implemented
+
+### 1. Admin Panel
+
+- **Admin Dashboard:** Provides an overview of customers, accounts and banking transactions.
+- **Customer Creation:** Admin can create new customers by entering their details.
+- **Automatic Account Generation:** A bank account is generated when a new customer is created.
+- **Account Number Generation:** Unique account numbers are generated automatically.
+- **Activation Code Generation:** A unique activation code is generated for new customers.
+- **Additional Account Creation:** Admin can create additional accounts for existing customers.
+- **Customer Management:** View customer information and associated bank accounts.
+- **Account Management:** View account numbers, balances and account statuses.
+- **Transaction Management:** View banking transaction records.
+- **Failed Transactions:** Monitor unsuccessful transactions and their failure reasons.
+- **Reports and Analytics:** Generate reports to analyze transaction activity and customer account information.
+
+### 2. Customer Authentication
+
+- **First-Time Account Activation:** Customers activate their accounts using their account number and activation code.
+- **Activation Code Expiry:** Activation codes are valid for 24 hours.
+- **Secure Authentication:** Uses JWT-based authentication.
+- **Password Security:** Passwords are protected using BCrypt hashing.
+- **Customer Access Control:** Customers can access their own account-related information.
+- **Role-Based Access:** Separate access permissions are maintained for Admin and Customer roles.
 
+### 3. Customer Panel
 
+- **Account Overview:** View linked bank accounts, account numbers, available balances and account status.
+- **Deposit:** Add money to an active bank account.
+- **Withdrawal:** Withdraw money after validating account status and available balance.
+- **Fund Transfer:** Transfer money from one bank account to another.
+- **Transaction History:** View transaction records and their details.
+- **Account Validation:** Account status and validity are checked before processing transactions.
+
+### 4. Reports and Analytics
+
+The Admin Panel provides five reports:
 
-This is a full-stack banking application developed using Java, Spring Boot, React and MySQL. The application has two separate panels: Admin Panel and Customer Panel.
+1. **Top 10 Accounts by Transaction Volume:** Displays the top 10 accounts ranked by successful transaction count.
+2. **Failed Transactions Grouped by Reason:** Displays failed transaction counts grouped by error category and reason.
+3. **Daily Transaction Summary:** Displays daily successful transaction counts and total amounts grouped by transaction type.
+4. **High Activity Accounts:** Identifies accounts having more than a specified number of successful transactions.
+5. **Customer Transaction History:** Retrieves transaction history associated with a customer's linked accounts.
 
+### 5. Transaction Reliability and Concurrency Handling
 
+- **Duplicate Transaction Prevention:** Uses idempotency keys to prevent duplicate transaction processing.
+- **Duplicate Request Handling:** Repeated requests with the same idempotency key and same details return the original transaction result.
+- **Pessimistic Database Locking:** Uses database-level locking to prevent conflicting simultaneous account balance updates.
+- **Transactional Management:** Uses Spring's `@Transactional` annotation to maintain data consistency.
+- **Transfer Lock Ordering:** Locks source and destination accounts in a consistent order to reduce deadlock risk.
+- **Balance Validation:** Prevents withdrawals and transfers that exceed the available account balance.
+- **Account Validation:** Checks account existence and status before processing transactions.
+- **Failed Transaction Tracking:** Records unsuccessful transaction attempts and their failure details.
+- **Audit Logging:** Maintains transaction audit information, including timestamps, thread names, operation, result and execution duration.
+- **Exception Handling:** Uses custom exceptions and centralized exception handling for transaction errors.
 
-The admin can create customers, manage bank accounts, check transactions and view reports. Customers can activate their accounts, log in, check their balances and perform banking operations such as deposits, withdrawals and fund transfers.
+### 6. Automated Testing
 
+The project uses JUnit 5 and Spring Boot Test for automated testing.
 
+The test suite includes:
 
-The main focus of this project is to handle banking transactions correctly, even when multiple requests are made at the same time. It uses database locking, transaction management and idempotency to avoid duplicate transactions and maintain correct account balances.
+- **Deposit Tests:** Verify successful deposit operations and validation.
+- **Withdrawal Tests:** Verify withdrawal processing and insufficient balance handling.
+- **Transfer Tests:** Verify fund transfer operations.
+- **Concurrency Tests:** Validate account balance consistency during simultaneous transactions.
+- **Idempotency Tests:** Verify duplicate request handling and prevention of duplicate transaction records.
+- **Rollback Tests:** Verify transaction rollback when processing or logging fails.
+- **Validation Tests:** Test invalid transaction amounts and account validation.
+- **Logging Tests:** Verify transaction audit and logging behaviour.
+- **Exception Handling Tests:** Verify appropriate error responses.
 
+### 7. Performance Testing
 
+The project includes a dedicated performance benchmark to evaluate the processing of **50,000 banking transactions** using different worker thread configurations.
 
-PROJECT STATUS
+**Transaction Workload:**
 
+| Transaction Type | Number of Transactions |
+|---|---:|
+| Deposits | 20,000 |
+| Withdrawals | 20,000 |
+| Fund Transfers | 10,000 |
+| **Total** | **50,000** |
 
+**Performance Test Configuration:**
 
-Work in Progress
+- Total Transactions: 50,000
+- Worker Threads: 1, 5, 10 and 20
+- Test Accounts: 20
+- Transaction Amount: ₹10
+- Initial Account Balance: ₹10,000
+- Separate benchmark runs for each worker thread configuration.
 
+**Performance Metrics:**
 
+- Total number of attempted transactions.
+- Number of successful transactions.
+- Number of failed transactions.
+- Total execution time.
+- Transaction throughput.
+- Execution performance across different worker thread configurations.
 
-TECH STACK
+Benchmark results are exported into CSV files for analysis.
 
+---
 
+## Project Architecture
 
-Backend: Java 22, Spring Boot 4.0.1
+The backend follows a layered architecture:
 
-Frontend: React 19, Vite 8
+1. **Configuration Layer:** Contains application, security, CORS and asynchronous execution configurations.
+2. **Controller Layer:** Handles incoming REST API requests.
+3. **Service Layer:** Contains business logic, authentication, reporting and transaction processing.
+4. **Repository Layer:** Communicates with the MySQL database through Spring Data JPA.
+5. **Entity Layer:** Represents database tables and their relationships.
+6. **DTO Layer:** Transfers data between API requests and responses.
+7. **Exception Layer:** Handles application-specific exceptions and error responses.
 
-Database: MySQL 8
+The frontend is developed using React and communicates with the backend through REST APIs.
 
-ORM: Spring Data JPA and Hibernate
+---
 
-Build Tool: Maven
+## Reports API Endpoints
 
-Security: Spring Security, JWT and BCrypt
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/reports/top-accounts` | Retrieve top 10 accounts |
+| GET | `/api/reports/failed-by-reason` | Retrieve failed transactions grouped by reason |
+| GET | `/api/reports/daily-amounts` | Retrieve daily transaction summaries |
+| GET | `/api/reports/accounts-over?transactions=N` | Retrieve accounts exceeding a transaction threshold |
+| GET | `/api/reports/customer/{customerId}/history` | Retrieve customer transaction history |
 
-API Communication: Axios
+---
 
-Testing: JUnit 5 and Spring Boot Test
+## Database Design
 
-IDE: Visual Studio Code
+The application uses MySQL 8 as its relational database.
 
-Runtime: Node.js 24 and npm 11
+The database is named `banking_db` and stores customer information, account details, transaction records, failed transaction information and audit logs.
 
+### Database Tables
 
+| Table Name | Description |
+|---|---|
+| `customer` | Stores customer information and authentication-related details. |
+| `account` | Stores account numbers, balances, customer relationships and account statuses. |
+| `bank_transaction` | Stores deposit, withdrawal and fund transfer records. |
+| `failed_transaction` | Stores unsuccessful transaction attempts and their failure details. |
+| `transaction_audit` | Stores transaction audit information, timestamps, thread names and execution duration. |
 
-FEATURES IMPLEMENTED
+### Database Integrity
 
+- Account balances are protected against negative values.
+- Account and customer relationships are maintained through foreign keys.
+- Transaction identifiers and idempotency keys have uniqueness constraints.
+- Indexes are maintained to improve transaction and report query performance.
+- Transaction operations use database locking and transactional management to maintain consistency.
 
+---
 
-1\. ADMIN PANEL
+## Project Structure
 
-
-
-The Admin Panel is used to manage customers, accounts and banking activities.
-
-
-
-Admin can:
-
-
-
-\- Log in to the admin portal.
-
-\- Create new customers.
-
-\- Create the first bank account for a customer.
-
-\- Generate an activation code for new customers.
-
-\- Create additional accounts for existing customers.
-
-\- View customer details and account information.
-
-\- Check successful transactions.
-
-\- View failed transactions and their reasons.
-
-\- Access banking reports.
-
-
-
-When a new customer is created, the system generates an account number and an activation code. The activation code is valid for 24 hours.
-
-
-
-2\. CUSTOMER ACTIVATION AND LOGIN
-
-
-
-Customers need to activate their account before using the Customer Panel.
-
-
-
-The activation process is:
-
-
-
-1\. Admin creates a customer and their first bank account.
-
-2\. The system generates an activation code.
-
-3\. The customer enters their account number and activation code.
-
-4\. After verification, the customer sets a password.
-
-5\. The customer can then log in using their account number and password.
-
-
-
-The backend also supports PIN setup and PIN-based authentication.
-
-
-
-Passwords and PINs are hashed using BCrypt. JWT is used to protect authenticated API requests.
-
-
-
-3\. CUSTOMER PANEL
-
-
-
-After login, customers can:
-
-
-
-\- View their account details.
-
-\- Check account balances.
-
-\- Deposit money.
-
-\- Withdraw money.
-
-\- Transfer money to another account.
-
-\- View their transaction history.
-
-
-
-Customers can also have multiple bank accounts linked to their profile.
-
-
-
-4\. BANKING TRANSACTIONS
-
-
-
-The application supports three main types of transactions.
-
-
-
-Deposit:
-
-Adds money to an active bank account after validating the request.
-
-
-
-Withdrawal:
-
-Before withdrawing money, the backend checks whether the account exists, whether it is active and whether sufficient balance is available.
-
-
-
-Fund Transfer:
-
-Allows customers to transfer money from one account to another using the receiver's account number. Both accounts are validated before processing the transfer.
-
-
-
-The transaction operations use database transactions to maintain consistency and prevent incorrect balance updates.
-
-
-
-5\. IDEMPOTENCY AND DUPLICATE TRANSACTION PREVENTION
-
-
-
-Idempotency is implemented for deposits, withdrawals and fund transfers.
-
-
-
-Each request contains an idempotency key.
-
-
-
-\- If the same request is submitted again with the same key, the original transaction result is returned.
-
-\- If the same key is used with different request details, the request is rejected.
-
-\- A unique database constraint is used to protect transaction keys.
-
-
-
-This prevents the same banking operation from being processed more than once when a request is retried.
-
-
-
-6\. MULTI-THREADING AND CONCURRENCY
-
-
-
-The backend is configured to handle multiple transaction requests.
-
-
-
-The following mechanisms are used:
-
-
-
-\- Configurable Java thread pool.
-
-\- Asynchronous execution configuration.
-
-\- Pessimistic locking on account records.
-
-\- Consistent account locking order during transfers.
-
-\- Spring transaction management using @Transactional.
-
-
-
-During fund transfers, accounts are locked in account-number order. This helps reduce deadlock situations when two transfers happen in opposite directions at the same time.
-
-
-
-7\. TRANSACTION LOGGING AND AUDIT
-
-
-
-The application maintains transaction logs and audit records to keep track of banking activities.
-
-
-
-The audit records contain:
-
-
-
-\- Transaction ID.
-
-\- Source account number.
-
-\- Destination account number.
-
-\- Operation type.
-
-\- Thread name.
-
-\- Transaction result.
-
-\- Execution duration.
-
-\- Error category.
-
-\- Event timestamp.
-
-
-
-Failed transactions are also stored separately with their failure details. These records help in checking transaction failures and debugging problems.
-
-
-
-8\. REPORTS AND ANALYTICS
-
-
-
-The Admin Panel provides five types of reports.
-
-
-
-Top Accounts:
-
-Shows accounts with the highest transaction activity.
-
-
-
-Failed Transactions:
-
-Displays failed transactions grouped by their failure reason.
-
-
-
-Daily Transaction Summary:
-
-Shows successful transaction amounts and activity for each day.
-
-
-
-High Activity Accounts:
-
-Finds accounts whose transaction activity is above a specified threshold.
-
-
-
-Customer Transaction History:
-
-Displays transaction history for a customer.
-
-
-
-9\. APPLICATION ARCHITECTURE
-
-
-
-The project follows a layered architecture.
-
-
-
-Frontend:
-
-React is used to build the Admin and Customer Panels. Axios is used to send requests to the backend.
-
-
-
-Controller Layer:
-
-Receives API requests from the frontend.
-
-
-
-Service Layer:
-
-Contains the main application logic, including authentication, account management and transaction processing.
-
-
-
-Repository Layer:
-
-Handles database operations using Spring Data JPA.
-
-
-
-Entity Layer:
-
-Contains the classes that represent database tables.
-
-
-
-DTO Layer:
-
-Contains request and response classes used for API communication.
-
-
-
-Database:
-
-MySQL stores customer details, bank accounts, transactions, failed transaction records and audit information.
-
-
-
-Request Flow:
-
-
-
-React Frontend
-
-&#x20;     |
-
-&#x20;     v
-
-Axios API
-
-&#x20;     |
-
-&#x20;     v
-
-Spring Boot Controllers
-
-&#x20;     |
-
-&#x20;     v
-
-Service Layer
-
-&#x20;     |
-
-&#x20;     v
-
-Repository Layer
-
-&#x20;     |
-
-&#x20;     v
-
-MySQL Database
-
-
-
-10\. PROJECT STRUCTURE
-
-
-
-The project has two main folders: one for the Spring Boot backend and another for the React frontend.
-
-
-
+```text
 banking-system/
+│
+├── docker-compose-rest-spring-boot/       # Spring Boot Backend
+│   │
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── java/com/example/docker_compose_rest_spring_boot/
+│   │   │   │   │
+│   │   │   │   ├── config/
+│   │   │   │   ├── controller/
+│   │   │   │   ├── dto/
+│   │   │   │   ├── entity/
+│   │   │   │   ├── exception/
+│   │   │   │   ├── repository/
+│   │   │   │   ├── security/
+│   │   │   │   └── service/
+│   │   │   │
+│   │   └── resources/
+│   │       ├── application.properties
+│   │       └── application.example.properties
+│   │
+│   ├── src/test/
+│   │   └── java/
+│   │       └── com/example/docker_compose_rest_spring_boot/
+│   │           ├── GlobalExceptionHandlerTests.java
+│   │           ├── TransactionConcurrencyIntegrationTests.java
+│   │           ├── TransactionLoggingServiceTests.java
+│   │           ├── TransactionPerformanceBenchmarkTests.java
+│   │           ├── TransactionRollbackIntegrationTests.java
+│   │           ├── TransactionServiceTests.java
+│   │           └── TransactionValidationTests.java
+│   │
+│   └── pom.xml
+│
+├── banking-frontend/                      # React Frontend
+│   │
+│   ├── src/
+│   │   ├── AdminPanel.jsx
+│   │   ├── CustomerPanel.jsx
+│   │   ├── TransactionPanel.jsx
+│   │   ├── api.js
+│   │   ├── App.jsx
+│   │   └── ...
+│   │
+│   ├── package.json
+│   └── ...
+│
+├── database/
+│   └── create_database.sql
+│
+└── README.md
+```
+
+---
+
+## Database Setup and Configuration
+
+### 1. Install MySQL
+
+Install MySQL 8 and make sure the MySQL server is running.
+
+### 2. Create the Database
+
+Open MySQL Workbench and execute:
+
+```sql
+CREATE DATABASE banking_db;
+```
+
+If the database already exists, skip this step.
+
+### 3. Configure the Backend Connection
+
+In the backend project's `src/main/resources/` directory, use the `application.example.properties` file as a reference to configure your local `application.properties`.
+
+Update the database URL, username and password according to your MySQL installation.
+
+The local `application.properties` file should not be committed to Git.
+
+### 4. Database Schema
+
+The project contains a database setup script:
+
+```text
+database/create_database.sql
+```
+
+Execute the SQL script in MySQL Workbench when setting up the database schema.
+
+---
+
+## Running the Application
+
+### Backend
+
+1. Open the backend folder:
+
+```powershell
+cd docker-compose-rest-spring-boot
+```
+
+2. Make sure MySQL is running and the database connection is configured.
+3. Start the Spring Boot application:
 
-|
-
-|-- docker-compose-rest-spring-boot/
-
-|   |
-
-|   |-- src/
-
-|   |   |-- main/
-
-|   |   |   |-- java/
-
-|   |   |   |   |-- com/example/docker\_compose\_rest\_spring\_boot/
-
-|   |   |   |       |-- config/
-
-|   |   |   |       |-- controller/
-
-|   |   |   |       |-- dto/
-
-|   |   |   |       |-- entity/
-
-|   |   |   |       |-- exception/
-
-|   |   |   |       |-- repository/
-
-|   |   |   |       |-- security/
-
-|   |   |   |       |-- service/
-
-|   |   |   |
-
-|   |   |   |-- resources/
-
-|   |   |
-
-|   |   |-- test/
-
-|   |
-
-|   |-- pom.xml
-
-|   |-- application.example.properties
-
-|
-
-|-- banking-frontend/
-
-|   |
-
-|   |-- src/
-
-|   |   |-- assets/
-
-|   |   |-- AdminPanel.jsx
-
-|   |   |-- CustomerPanel.jsx
-
-|   |   |-- TransactionPanel.jsx
-
-|   |   |-- App.jsx
-
-|   |   |-- App.css
-
-|   |   |-- api.js
-
-|   |   |-- index.css
-
-|   |   |-- main.jsx
-
-|   |
-
-|   |-- public/
-
-|   |-- index.html
-
-|   |-- package.json
-
-|   |-- vite.config.js
-
-|
-
-|-- README.md
-
-
-
-Backend Package Details:
-
-
-
-config: Contains application, CORS, asynchronous execution and security configuration.
-
-
-
-controller: Contains REST API controllers.
-
-
-
-dto: Contains request and response classes.
-
-
-
-entity: Contains database entity classes.
-
-
-
-exception: Contains custom exceptions and global exception handling.
-
-
-
-repository: Handles database operations.
-
-
-
-security: Contains JWT and authentication-related classes.
-
-
-
-service: Contains business logic and transaction processing.
-
-
-
-Frontend Files:
-
-
-
-AdminPanel.jsx: Admin interface.
-
-
-
-CustomerPanel.jsx: Customer interface.
-
-
-
-TransactionPanel.jsx: Banking transaction interface.
-
-
-
-App.jsx: Main React application.
-
-
-
-api.js: Handles communication with backend APIs.
-
-
-
-App.css and index.css: Application styling.
-
-
-
-main.jsx: Entry point of the React application.
-
-
-
-11\. DATABASE SETUP AND CONFIGURATION
-
-
-
-The application uses MySQL 8.
-
-
-
-First, start MySQL Server and create the database.
-
-
-
-CREATE DATABASE banking\_db;
-
-
-
-The database stores information related to:
-
-
-
-\- Customers
-
-\- Bank accounts
-
-\- Banking transactions
-
-\- Customer OTP records
-
-\- Failed transactions
-
-\- Transaction audit records
-
-
-
-Spring Data JPA and Hibernate are used for database operations. Hibernate is configured to update the database schema based on the application entities.
-
-
-
-Backend Configuration:
-
-
-
-The backend uses a local application.properties file for database and security settings.
-
-
-
-The project contains an application.example.properties file as a reference. Create your own application.properties using this example and add your local database username, password and required security values.
-
-
-
-The actual application.properties file is kept out of Git so that database credentials and JWT secrets are not uploaded to GitHub.
-
-
-
-12\. RUNNING THE APPLICATION
-
-
-
-Requirements:
-
-
-
-\- Java JDK 22
-
-\- Apache Maven 3.9.11
-
-\- MySQL 8
-
-\- Node.js 24
-
-\- npm
-
-\- Visual Studio Code
-
-
-
-Check the installed versions:
-
-
-
-java -version
-
-mvn -version
-
-node -v
-
-npm -v
-
-
-
-STARTING THE BACKEND
-
-
-
-Open the project in Visual Studio Code.
-
-
-
-Open a terminal and go to the backend folder:
-
-
-
-cd "C:\\Users\\Hp\\OneDrive\\Desktop\\banking-system\\docker-compose-rest-spring-boot"
-
-
-
-Start the Spring Boot application:
-
-
-
+```powershell
 mvn spring-boot:run
+```
 
+Backend URL:
 
+`http://localhost:8080`
 
-The backend runs at:
+### Frontend
 
+1. Open a new terminal inside the frontend directory:
 
+```powershell
+cd banking-frontend
+```
 
-http://localhost:8080
+2. Install dependencies:
 
-
-
-STARTING THE FRONTEND
-
-
-
-Open another terminal and go to the frontend folder:
-
-
-
-cd "C:\\Users\\Hp\\OneDrive\\Desktop\\banking-system\\banking-frontend"
-
-
-
-Install dependencies:
-
-
-
+```powershell
 npm install
+```
 
+3. Start the React development server:
 
-
-Start the React application:
-
-
-
+```powershell
 npm run dev
+```
 
+Frontend URL:
 
+`http://localhost:5173`
 
-The frontend runs at:
+---
 
+## Testing
 
+Run the backend test suite using:
 
-http://localhost:5173
-
-
-
-Open this URL in your browser to use the application.
-
-
-
-Both the backend and frontend terminals should remain running while using the application.
-
-
-
-13\. APPLICATION WORKFLOW
-
-
-
-Admin Workflow:
-
-
-
-1\. Admin logs in.
-
-2\. Creates a customer and the first bank account.
-
-3\. Gets the generated account number and activation code.
-
-4\. Shares the activation details with the customer.
-
-5\. Manages customers and accounts.
-
-6\. Checks transactions and reports.
-
-
-
-Customer Workflow:
-
-
-
-1\. Customer opens the Customer Panel.
-
-2\. Enters the account number and activation code.
-
-3\. Sets a password after successful verification.
-
-4\. Logs in using the account number and password.
-
-5\. Checks account details and balance.
-
-6\. Performs deposits, withdrawals or transfers.
-
-7\. Views transaction history.
-
-
-
-14\. TESTING
-
-
-
-JUnit 5 and Spring Boot Test are used for backend testing.
-
-
-
-The project contains test classes for different parts of the application.
-
-
-
-DockerComposeRestSpringBootApplicationTests:
-
-Tests application context loading.
-
-
-
-GlobalExceptionHandlerTests:
-
-Tests global exception handling.
-
-
-
-TransactionConcurrencyIntegrationTests:
-
-Tests concurrent transaction operations.
-
-
-
-TransactionLoggingServiceTests:
-
-Tests transaction logging.
-
-
-
-TransactionPerformanceBenchmarkTests:
-
-Contains performance benchmark tests.
-
-
-
-TransactionRollbackIntegrationTests:
-
-Tests transaction rollback behaviour.
-
-
-
-TransactionServiceTests:
-
-Tests transaction service operations.
-
-
-
-TransactionValidationTests:
-
-Tests transaction validation.
-
-
-
-To run all backend tests, open the backend folder in the terminal and execute:
-
-
-
+```powershell
 mvn test
+```
 
+To compile the backend without running tests:
 
+```powershell
+mvn -DskipTests compile
+```
 
-To run an individual test class:
-
-
-
-mvn -Dtest=TransactionServiceTests test
-
-
-
-Other test commands:
-
-
-
-mvn -Dtest=TransactionConcurrencyIntegrationTests test
-
-
-
-mvn -Dtest=TransactionLoggingServiceTests test
-
-
-
-mvn -Dtest=TransactionRollbackIntegrationTests test
-
-
-
-Individual test classes and selected concurrency and idempotency scenarios have passed in separate runs. A latest complete full-suite result and large-scale performance benchmark are not being claimed.
-
-
-
-15\. FUTURE IMPROVEMENTS
-
-
-
-\- Complete large-scale performance testing.
-
-\- Add more end-to-end test cases.
-
-\- Improve application monitoring.
-
-\- Add more reports.
-
-\- Perform further security testing.
-
-\- Deploy the application to a cloud environment.
-
-
-
-AUTHOR
-
-
-
-Developed as a Multi-Threaded Banking Transaction Processing System project.
-
-
-
-Technologies Used: Java, Spring Boot, React, MySQL, REST APIs, Spring Data JPA, JWT and JUnit 5.
-
-
-
-Project status: Work in Progress.
-
+The project also includes a dedicated performance benchmark for evaluating transaction processing with multiple worker threads.
