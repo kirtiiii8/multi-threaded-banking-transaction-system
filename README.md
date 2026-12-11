@@ -264,15 +264,7 @@ CREATE DATABASE banking_db;
 
 If the database already exists, skip this step.
 
-### 3. Configure the Backend Connection
-
-In the backend project's `src/main/resources/` directory, use the `application.example.properties` file as a reference to configure your local `application.properties`.
-
-Update the database URL, username and password according to your MySQL installation.
-
-The local `application.properties` file should not be committed to Git.
-
-### 4. Database Schema
+### 3. Database Schema
 
 The project contains a database setup script:
 
@@ -280,9 +272,15 @@ The project contains a database setup script:
 database/create_database.sql
 ```
 
-Execute the SQL script in MySQL Workbench when setting up the database schema.
+### 4. Configure the Backend Connection
 
----
+In the backend project's `src/main/resources/` directory, use the `application.example.properties` file as a reference to configure your local `application.properties`.
+
+Update the database URL, username and password according to your MySQL installation.
+
+The local `application.properties` file should not be committed to Git.
+
+
 
 ## Running the Application
 
