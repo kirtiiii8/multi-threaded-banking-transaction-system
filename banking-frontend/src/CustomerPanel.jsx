@@ -1,4 +1,4 @@
-﻿
+
 import { useEffect, useState } from "react";
 import {
   Wallet,
@@ -11,10 +11,12 @@ import {
   UserRound,
   ChevronRight,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 
 import { customerAPI, accountAPI, transactionAPI } from "./api";
 import TransactionPanel from "./TransactionPanel";
+import BeneficiaryPanel from "./BeneficiaryPanel";
 import "./App.css";
 
 const getList = (data) =>
@@ -119,6 +121,7 @@ function CustomerPanel() {
     { name: "Transfer", icon: ArrowLeftRight },
     { name: "Withdraw", icon: ArrowUpFromLine },
     { name: "Transaction History", icon: History },
+    { name: "Beneficiaries", icon: Users },
   ];
 
   const pageTitles = {
@@ -127,6 +130,7 @@ function CustomerPanel() {
     Transfer: "Transfer Money",
     Withdraw: "Withdraw Money",
     "Transaction History": "Transaction History",
+    Beneficiaries: "Manage Beneficiaries",
   };
 
   const firstName = customer?.name?.trim()?.split(/\s+/)[0] || "Customer";
@@ -339,6 +343,8 @@ function CustomerPanel() {
             showTabs={false}
           />
         )}
+
+        {activeSection === "Beneficiaries" && <BeneficiaryPanel />}
 
         {activeSection === "Transaction History" && (
           <section className="content-card">

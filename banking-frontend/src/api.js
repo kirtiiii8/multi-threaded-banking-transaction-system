@@ -40,6 +40,12 @@ export const accountAPI = {
   api.patch(`/accounts/${accountId}/status`, { status }),
 };
 
+export const beneficiaryAPI = {
+  getAll: () => api.get("/beneficiaries"),
+  add: (accountNumber) => api.post("/beneficiaries", { accountNumber }),
+  updateStatus: (id, status) =>
+    api.patch(`/beneficiaries/${id}/status`, { status }),
+};
 export const transactionAPI = {
   deposit: (data) => api.post("/transactions/deposit", data),
   withdraw: (data) => api.post("/transactions/withdraw", data),

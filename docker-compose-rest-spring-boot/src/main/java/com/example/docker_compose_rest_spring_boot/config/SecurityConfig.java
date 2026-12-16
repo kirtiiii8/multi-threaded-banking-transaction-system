@@ -55,6 +55,9 @@ public class SecurityConfig {
                     "/api/transactions/transfer"
                 ).hasRole("CUSTOMER")
 
+                // Only customers can manage their own beneficiaries.
+                .requestMatchers("/api/beneficiaries/**").hasRole("CUSTOMER")
+
                 // Other authenticated operations.
                 .anyRequest().authenticated()
             )
@@ -71,5 +74,6 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 }
+
 
 
