@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import {
   ShieldCheck, UserCircle, ArrowLeft, LogOut,
   Landmark, UserPlus, KeyRound, LockKeyhole
@@ -183,7 +183,7 @@ function App() {
 
   const pageCard = (content) => (
     <div className="role-screen">
-      <div style={cardStyle}>
+      <div className={portal === "customer" ? "customer-auth-card" : ""} style={cardStyle}>
         {content}
       </div>
     </div>
@@ -357,7 +357,7 @@ function App() {
             <ShieldCheck size={38} color="#1d4ed8" />
             <h3>Admin Portal</h3>
             <p>Manage customers, accounts, transactions and reports.</p>
-            <b>Continue as Admin →</b>
+            <b>Continue as Admin â†’</b>
           </button>
           <button style={portalCard} onClick={() => {
             clearMessages();
@@ -366,7 +366,7 @@ function App() {
             <UserCircle size={38} color="#1d4ed8" />
             <h3>Customer Portal</h3>
             <p>Access your account, balances and transaction history.</p>
-            <b>Continue as Customer →</b>
+            <b>Continue as Customer â†’</b>
           </button>
         </div>
       </div>
