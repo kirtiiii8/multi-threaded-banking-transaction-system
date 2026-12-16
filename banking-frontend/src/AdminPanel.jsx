@@ -20,13 +20,13 @@ const getList = (data) =>
       : [];
 
 const formatMoney = (value) =>
-  `₹${Number(value || 0).toLocaleString("en-IN", {
+  `\u20B9${Number(value || 0).toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   })}`;
 
 const formatDate = (value) =>
-  value ? new Date(value).toLocaleString("en-IN") : "—";
+  value ? new Date(value).toLocaleString("en-IN") : "\u2014";
 
 function AdminPanel() {
   const [active, setActive] = useState("Dashboard");
@@ -74,6 +74,7 @@ function AdminPanel() {
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportsError, setReportsError] = useState("");
   const [loadedReports, setLoadedReports] = useState([]);
+  const [openReport, setOpenReport] = useState(null);
   const [threshold, setThreshold] = useState("5");
   const [historyCustomerId, setHistoryCustomerId] = useState("");
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -202,6 +203,18 @@ function AdminPanel() {
     }
   };
 
+  const toggleReport = (reportName) => {
+    if (openReport === reportName) {
+      setOpenReport(null);
+      return;
+    }
+
+    setOpenReport(reportName);
+
+    if (!loadedReports.includes(reportName)) {
+      loadSingleReport(reportName);
+    }
+  };
   // Load an individual report only when requested.
   const loadSingleReport = async (reportName) => {
     if (reportName === "accountsOver") {
@@ -298,6 +311,7 @@ function AdminPanel() {
         "dailyAmounts",
         "accountsOver"
       ]);
+      setOpenReport("topAccounts");
 
     } catch (err) {
       console.error("Generate all reports failed:", err);
@@ -322,6 +336,7 @@ function AdminPanel() {
       return;
     }
 
+    setOpenReport("customerHistory");
     setHistoryLoading(true);
     setReportsError("");
 
@@ -562,7 +577,7 @@ function AdminPanel() {
                     <p>Total Accounts</p>
                     <h2>{accounts.length.toLocaleString("en-IN")}</h2>
                     <span>
-                      {activeAccounts.length} active · {inactiveAccounts} inactive
+                      {activeAccounts.length} active Â· {inactiveAccounts} inactive
                     </span>
                   </div>
 
@@ -583,7 +598,7 @@ function AdminPanel() {
                     <h2>
                       {failedLoaded
                         ? visibleFailed.length.toLocaleString("en-IN")
-                        : "—"}
+                        : "\u2014"}
                     </h2>
                     <span>
                       {failedLoaded
@@ -650,8 +665,8 @@ function AdminPanel() {
                       t.transactionId,
                       t.transactionType,
                       formatMoney(t.amount),
-                      t.sourceAccount?.accountNumber || "—",
-                      t.destinationAccount?.accountNumber || "—",
+                      t.sourceAccount?.accountNumber || "\u2014",
+                      t.destinationAccount?.accountNumber || "\u2014",
                       formatDate(t.createdAt),
                       <StatusBadge status={t.status} />
                     ])}
@@ -680,8 +695,8 @@ function AdminPanel() {
                     <p>Customer ID: {selectedCustomer.customerId}</p>
 
                     <p>
-                      Email: {selectedCustomer.email || "—"} |
-                      Phone: {selectedCustomer.phone || "—"}
+                      Email: {selectedCustomer.email || "\u2014"} |
+                      Phone: {selectedCustomer.phone || "\u2014"}
                     </p>
 
                     <h3 className="detail-title">Linked Accounts</h3>
@@ -751,7 +766,7 @@ function AdminPanel() {
                                 color: "#334155"
                               }}
                             >
-                              ×
+                              Ã—
                             </button>
 
                             <h3 style={{ marginTop: 0, paddingRight: "30px", color: "#166534" }}>
@@ -929,7 +944,7 @@ function AdminPanel() {
                   rows={filteredAccounts.map(a => [
                     a.accountNumber,
                     a.accountId,
-                    a.customer?.name || a.customer?.customerId || "—",
+                    a.customer?.name || a.customer?.customerId || "\u2014",
                     formatMoney(a.balance),
                     <StatusBadge status={a.status} />,
                     <button
@@ -979,8 +994,8 @@ function AdminPanel() {
                         "Failed At"
                       ]}
                       rows={filteredFailed.map(f => [
-                        f.failureId || "—",
-                        f.transactionId || "—",
+                        f.failureId || "\u2014",
+                        f.transactionId || "\u2014",
                         f.reason || f.customerMessage,
                         formatDate(f.failedAt)
                       ])}
@@ -1023,7 +1038,7 @@ function AdminPanel() {
 
                 {reportsLoading && (
                   <p className="helper-text">
-                    Loading selected report...
+                    <span className="report-loading-spinner" /> Loading selected report...
                   </p>
                 )}
 
@@ -1036,14 +1051,14 @@ function AdminPanel() {
 
                     <button
                       className="primary-button"
-                      onClick={() => loadSingleReport("topAccounts")}
+                      onClick={() => toggleReport("topAccounts")}
                       disabled={reportsLoading}
                     >
-                      Generate
+                      {openReport === "topAccounts" ? "Close" : "Generate"}
                     </button>
                   </div>
 
-                  {loadedReports.includes("topAccounts") && (
+                  {loadedReports.includes("topAccounts") && openReport === "topAccounts" && (
                     <DataTable
                       headers={[
                         "Rank",
@@ -1070,14 +1085,14 @@ function AdminPanel() {
 
                     <button
                       className="primary-button"
-                      onClick={() => loadSingleReport("failedByReason")}
+                      onClick={() => toggleReport("failedByReason")}
                       disabled={reportsLoading}
                     >
                       Generate
                     </button>
                   </div>
 
-                  {loadedReports.includes("failedByReason") && (
+                  {loadedReports.includes("failedByReason") && openReport === "failedByReason" && (
                     <DataTable
                       headers={[
                         "Failure Category",
@@ -1095,8 +1110,40 @@ function AdminPanel() {
       !/CannotAcquireLockException|DuplicateTransactionException|Lock wait timeout exceeded|try restarting transaction/i.test(technicalError)
     );
   })
+  .reduce((acc, r) => {
+    const category = String(r.errorCategory ?? "");
+    const isInsufficient =
+      /^insufficientbalanceexception$/i.test(category.trim()) ||
+      /^insufficient_balance$/i.test(category.trim());
+
+    const displayCategory = isInsufficient
+      ? "INSUFFICIENT_BALANCE"
+      : (category || "Other");
+
+    const displayReason = isInsufficient
+      ? "Insufficient balance. Please check your available balance."
+      : r.reason;
+
+    const existing = acc.find(
+      item =>
+        item.errorCategory === displayCategory &&
+        item.reason === displayReason
+    );
+
+    if (existing) {
+      existing.failureCount += Number(r.failureCount) || 0;
+    } else {
+      acc.push({
+        errorCategory: displayCategory,
+        reason: displayReason,
+        failureCount: Number(r.failureCount) || 0
+      });
+    }
+
+    return acc;
+  }, [])
   .map(r => [
-    r.errorCategory || "Other",
+    r.errorCategory,
     r.reason,
     r.failureCount
   ])}
@@ -1113,14 +1160,14 @@ function AdminPanel() {
 
                     <button
                       className="primary-button"
-                      onClick={() => loadSingleReport("dailyAmounts")}
+                      onClick={() => toggleReport("dailyAmounts")}
                       disabled={reportsLoading}
                     >
                       Generate
                     </button>
                   </div>
 
-                  {loadedReports.includes("dailyAmounts") && (
+                  {loadedReports.includes("dailyAmounts") && openReport === "dailyAmounts" && (
                     <DataTable
                       headers={[
                         "Date",
@@ -1131,7 +1178,7 @@ function AdminPanel() {
                       rows={reportData.dailyAmounts.map(r => [
                         r.transactionDate
                           ? new Date(r.transactionDate).toLocaleDateString("en-IN")
-                          : "—",
+                          : "\u2014",
                         r.transactionType,
                         r.transactionCount,
                         formatMoney(r.totalAmount)
@@ -1159,7 +1206,7 @@ function AdminPanel() {
 
                     <button
                       className="primary-button"
-                      onClick={() => loadSingleReport("accountsOver")}
+                      onClick={() => toggleReport("accountsOver")}
                       disabled={
                         reportsLoading ||
                         threshold === "" ||
@@ -1170,7 +1217,7 @@ function AdminPanel() {
                     </button>
                   </div>
 
-                  {loadedReports.includes("accountsOver") && (
+                  {loadedReports.includes("accountsOver") && openReport === "accountsOver" && (
                     <DataTable
                       headers={[
                         "Account Number",
@@ -1211,11 +1258,11 @@ function AdminPanel() {
 
                   {historyLoading && (
                     <p className="helper-text">
-                      Loading customer history...
+                      <span className="report-loading-spinner" /> Loading customer history...
                     </p>
                   )}
 
-                  {historyCustomerId && !historyLoading && (
+                  {historyCustomerId && !historyLoading && openReport === "customerHistory" && (
                     <DataTable
                       headers={[
                         "Transaction ID",
@@ -1281,37 +1328,67 @@ function SearchBar({ value, onChange }) {
 }
 
 function DataTable({ headers, rows }) {
-  return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            {headers.map((h, i) => (
-              <th key={i}>{h}</th>
-            ))}
-          </tr>
-        </thead>
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const visibleRows = rows.slice((page - 1) * pageSize, page * pageSize);
 
-        <tbody>
-          {rows.length ? (
-            rows.map((row, i) => (
-              <tr key={i}>
-                {row.map((cell, j) => (
-                  <td key={j}>{cell ?? "—"}</td>
-                ))}
-              </tr>
-            ))
-          ) : (
+  useEffect(() => {
+    setPage(1);
+  }, [rows.length]);
+
+  return (
+    <>
+      <div className="table-wrap">
+        <table>
+          <thead>
             <tr>
-              <td colSpan={headers.length} className="empty-cell">
-                No records found.
-              </td>
+              {headers.map((h, i) => (
+                <th key={i}>{h}</th>
+              ))}
             </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+
+          <tbody>
+            {visibleRows.length ? (
+              visibleRows.map((row, i) => (
+                <tr key={(page - 1) * pageSize + i}>
+                  {row.map((cell, j) => (
+                    <td key={j}>{cell ?? "\u2014"}</td>
+                  ))}
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={headers.length} className="empty-cell">
+                  No records found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {rows.length > pageSize && (
+        <div className="report-pagination">
+          <span>
+            Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, rows.length)} of {rows.length}
+          </span>
+          <div>
+            <button disabled={page === 1} onClick={() => setPage(p => p - 1)}>
+              Previous
+            </button>
+            <span>Page {page} of {totalPages}</span>
+            <button disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
 export default AdminPanel;
+
+
