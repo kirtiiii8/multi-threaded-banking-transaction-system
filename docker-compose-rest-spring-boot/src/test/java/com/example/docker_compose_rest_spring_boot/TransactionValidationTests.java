@@ -1,6 +1,8 @@
 package com.example.docker_compose_rest_spring_boot;
 
 import com.example.docker_compose_rest_spring_boot.dto.DepositRequest;
+import com.example.docker_compose_rest_spring_boot.dto.WithdrawRequest;
+import com.example.docker_compose_rest_spring_boot.dto.TransferRequest;
 import com.example.docker_compose_rest_spring_boot.entity.Account;
 import com.example.docker_compose_rest_spring_boot.exception.AccountNotFoundException;
 import com.example.docker_compose_rest_spring_boot.exception.InvalidTransactionException;
@@ -122,4 +124,40 @@ class TransactionValidationTests {
                 () -> transactionService.deposit(request)
         );
     }
+
+    @Test
+    void shouldRejectBlankIdempotencyKey() {
+        DepositRequest request = new DepositRequest();
+        request.setAccountNumber("VALID1001");
+        request.setAmount(new BigDecimal("100.00"));
+        request.setIdempotencyKey("   ");
+
+        assertThrows(
+                InvalidTransactionException.class,
+                () -> transactionService.deposit(request)
+        );
+    }
+
+    @Test
+    void shouldRejectNullWithdrawalRequest() {
+        assertThrows(
+                InvalidTransactionException.class,
+                () -> transactionService.withdraw(null)
+        );
+    }
+
+    @Test
+    void shouldRejectNullTransferAmount() {
+        TransferRequest request = new TransferRequest();
+        request.setSourceAccountNumber("VALID1001");
+        request.setDestinationAccountNumber("VALID2002");
+        request.setAmount(null);
+        request.setIdempotencyKey("NULL-TRANSFER-AMOUNT-001");
+
+        assertThrows(
+                InvalidTransactionException.class,
+                () -> transactionService.transfer(request)
+        );
+    }
+
 }

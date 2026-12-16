@@ -231,4 +231,147 @@ class TransactionServiceTests {
                 any(), eq("TRANSFER"),
                 eq("TEST1001"), eq("TEST2002"), anyLong());
     }
+
+    @Test
+    void depositShouldRejectNullRequest() {
+        assertThrows(
+                InvalidTransactionException.class,
+                () -> transactionService.deposit(null)
+        );
+
+        verify(accountRepository, never())
+                .findByAccountNumberWithLock(any());
+    }
+
+    @Test
+    void depositShouldRejectZeroAmount() {
+        DepositRequest request = new DepositRequest();
+        request.setAccountNumber("TEST1001");
+        request.setAmount(BigDecimal.ZERO);
+        request.setIdempotencyKey("deposit-zero-001");
+
+        assertThrows(
+                InvalidTransactionException.class,
+                () -> transactionService.deposit(request)
+        );
+
+        assertEquals(new BigDecimal("1000.00"), account.getBalance());
+
+        verify(accountRepository, never())
+                .findByAccountNumberWithLock(any());
+
+        verify(transactionRepository, never())
+                .saveAndFlush(any(BankTransaction.class));
+    }
+
+    @Test
+    void depositShouldRejectInactiveAccount() {
+        account.setStatus("INACTIVE");
+
+        when(accountRepository.findByAccountNumberWithLock("TEST1001"))
+                .thenReturn(Optional.of(account));
+
+        DepositRequest request = new DepositRequest();
+        request.setAccountNumber("TEST1001");
+        request.setAmount(new BigDecimal("100.00"));
+        request.setIdempotencyKey("deposit-inactive-001");
+
+        assertThrows(
+                InvalidTransactionException.class,
+                () -> transactionService.deposit(request)
+        );
+
+        assertEquals(new BigDecimal("1000.00"), account.getBalance());
+
+        verify(transactionRepository, never())
+                .saveAndFlush(any(BankTransaction.class));
+    }
+
+    @Test
+    void identicalDepositRetryShouldReturnOriginalTransaction() {
+        BankTransaction existing = new BankTransaction();
+        existing.setTransactionType("DEPOSIT");
+        existing.setAmount(new BigDecimal("200.00"));
+        existing.setDestinationAccount(account);
+        existing.setStatus("SUCCESS");
+
+        when(accountRepository.findByAccountNumberWithLock("TEST1001"))
+                .thenReturn(Optional.of(account));
+
+        when(transactionRepository.findByIdempotencyKey("deposit-retry-001"))
+                .thenReturn(Optional.of(existing));
+
+        DepositRequest request = new DepositRequest();
+        request.setAccountNumber("TEST1001");
+        request.setAmount(new BigDecimal("200.00"));
+        request.setIdempotencyKey("deposit-retry-001");
+
+        BankTransaction result = transactionService.deposit(request);
+
+        assertSame(existing, result);
+        assertEquals(new BigDecimal("1000.00"), account.getBalance());
+
+        verify(transactionRepository, never())
+                .saveAndFlush(any(BankTransaction.class));
+
+        verify(accountRepository, never())
+                .save(any(Account.class));
+    }
+
+
+    @Test
+    void withdrawalShouldRejectNullRequest() {
+        assertThrows(InvalidTransactionException.class,
+                () -> transactionService.withdraw(null));
+        verify(accountRepository, never()).findByAccountNumberWithLock(any());
+    }
+
+    @Test
+    void withdrawalShouldRejectZeroAmount() {
+        WithdrawRequest request = new WithdrawRequest();
+        request.setAccountNumber("TEST1001");
+        request.setAmount(BigDecimal.ZERO);
+        request.setIdempotencyKey("withdraw-zero-001");
+
+        assertThrows(InvalidTransactionException.class,
+                () -> transactionService.withdraw(request));
+        assertEquals(new BigDecimal("1000.00"), account.getBalance());
+        verify(accountRepository, never()).findByAccountNumberWithLock(any());
+    }
+
+    @Test
+    void transferShouldRejectNullRequest() {
+        assertThrows(InvalidTransactionException.class,
+                () -> transactionService.transfer(null));
+        verify(accountRepository, never()).findByAccountNumberWithLock(any());
+    }
+
+    @Test
+    void transferShouldRejectInsufficientBalance() {
+        Account destination = new Account();
+        destination.setAccountId(2L);
+        destination.setAccountNumber("TEST2002");
+        destination.setBalance(new BigDecimal("500.00"));
+        destination.setStatus("ACTIVE");
+
+        when(transactionRepository.findByIdempotencyKey("transfer-insufficient-001"))
+                .thenReturn(Optional.empty());
+        when(accountRepository.findByAccountNumberWithLock("TEST1001"))
+                .thenReturn(Optional.of(account));
+        when(accountRepository.findByAccountNumberWithLock("TEST2002"))
+                .thenReturn(Optional.of(destination));
+
+        TransferRequest request = new TransferRequest();
+        request.setSourceAccountNumber("TEST1001");
+        request.setDestinationAccountNumber("TEST2002");
+        request.setAmount(new BigDecimal("5000.00"));
+        request.setIdempotencyKey("transfer-insufficient-001");
+
+        assertThrows(InsufficientBalanceException.class,
+                () -> transactionService.transfer(request));
+
+        assertEquals(new BigDecimal("1000.00"), account.getBalance());
+        assertEquals(new BigDecimal("500.00"), destination.getBalance());
+        verify(transactionRepository, never()).saveAndFlush(any(BankTransaction.class));
+    }
 }
